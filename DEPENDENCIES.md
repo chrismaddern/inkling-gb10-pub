@@ -32,9 +32,16 @@ The preparation helper copies the capsule outside the checkout. Its reconstructi
 
 ## Supply external files
 
-Run `python3 -IBS inputs.py "$EXT" --fetch` to download the 48 source files (2.6 MB) anonymously. Add `--all` only when ready for the full set, roughly 21.1 GB plus working space. For a previously obtained ordinary file tree use `--copy "$SOURCE"` instead of `--fetch`. Omit both options to check the selected files already in place. The tool verifies each file before installing it and leaves existing files untouched. It resumes at completed files. A partial download restarts at the beginning of that file. This installer uses direct HTTPS without environment proxy settings. The copy option accepts an absolute, separate source tree of regular single-link files. A modified local file stops the operation. No API token or credentials are needed for public inputs. If a publisher restricts access, obtain the approved files directly under their terms.
+When continuing from the [README rebuild](README.md#rebuild-without-hardware), keep its `OUT`, `SEAL` and `PROOF`. Skip the reconstruction block above. Set up new external and compiler paths once, using the existing `WORK` and `RELEASE` variables.
 
-The original preparation example above starts from scratch. If the README rebuild is already complete, keep its OUT and SEAL values and create a new 0700 EXT directory and a fresh, absent INPUTS path in WORK.
+```sh
+cd "$RELEASE"
+EXT="$WORK/external"
+INPUTS="$WORK/compiler"
+mkdir -m 700 "$EXT"
+```
+
+Run `python3 -IBS inputs.py "$EXT" --fetch` to download the 48 source files (2.6 MB) anonymously. Add `--all` only when ready for the full set, roughly 21.1 GB plus working space. For a previously obtained ordinary file tree use `--copy "$SOURCE"` instead of `--fetch`. Omit both options to check the selected files already in place. The tool verifies each file before installing it and leaves existing files untouched. It resumes at completed files. A partial download restarts at the beginning of that file. This installer uses direct HTTPS without environment proxy settings. The copy option accepts an absolute, separate source tree of regular single-link files. A modified local file stops the operation. No API token or credentials are needed for public inputs. If a publisher restricts access, obtain the approved files directly under their terms.
 
 Use the reconstructed `proof/build.json` as the dependency lock. Its `external` object lists all 610 paths relative to `EXT`, exact lengths, content identities and pinned URLs. Obtain files separately from the publishers under their terms. Use the `raw` URL where present, otherwise `url`. Keep only the listed bytes at each destination, without HTML pages, pointer files, local download metadata or link-based snapshot trees. A `git` value hashes the Git blob including its header. A `sha256` value hashes file contents.
 
@@ -76,6 +83,14 @@ Require SHA-256 `2527a7921a2c4c9860e39c5b61ec2db75325b64213bf203ebc34631edf47d4e
 
 The pinned Linux ARM64 image is `lmsysorg/sglang@sha256:ee7b5f2e97a68a122f172f26bbb6bc76f7f3e505999f302059364fd4d44eefaf`. Check the local image ID separately against `sha256:562da78087e2b2cdd20e57c8129f716f312e404481d5f961564d5b9bbe3f93ec`. The v2 compiler helper stages six checked files in an isolated CPU-only container with no network or GPU access. Two fresh containers must produce identical bytes matching the independent SHA-256 below. No unverified library is installed. Use a fresh external tree without any existing highseed.so. Use the local Linux ARM64 Docker socket with the image preloaded. Docker must be on /usr/bin/docker, work without root and have no other containers running. The helper shares the same reservation and lock file as the service. See [host instructions](RUN.md).
 
+Before compiling, [prepare the lock and Docker environment](RUN.md#host-preparation) on the reserved machine. Preload and check the image before starting any service.
+
+```sh
+IMAGE=lmsysorg/sglang@sha256:ee7b5f2e97a68a122f172f26bbb6bc76f7f3e505999f302059364fd4d44eefaf
+/usr/bin/docker pull --platform linux/arm64 "$IMAGE"
+test "$(/usr/bin/docker image inspect --format '{{.Id}}' "$IMAGE")" = sha256:562da78087e2b2cdd20e57c8129f716f312e404481d5f961564d5b9bbe3f93ec
+```
+
 ```sh
 python3 -IBS compile_v2.py "$INPUTS" "$EXT"
 # Only on the dedicated, authorized host during its exclusive window
@@ -90,7 +105,7 @@ The canonical invocation in each fresh container uses a fixed source path and [N
 nvcc -std=c++20 -O3 --expt-relaxed-constexpr -arch=sm_121a --shared -Xcompiler -fPIC   --frandom-seed=20261229   -I /opt/forge-stock/overlays/n361-s3b-p/recipe/overlay/inkling_pico12/third_party/pico   /opt/in/rows.cu -o /opt/out/highseed.so
 ```
 
-Both libraries must match SHA-256 `5069728f068c24047b763fd9550d8d4a08526464af77298a7878b39e411cd581`. The helper creates `$EXT/highseed.so` only after both match. Stop on any mismatch. The earlier unseeded build could not be reproduced byte for byte. This version has a separate library and launch identity. It needs its own evidence.
+Both libraries must match SHA-256 `5069728f068c24047b763fd9550d8d4a08526464af77298a7878b39e411cd581`. The helper creates `$EXT/highseed.so` only after both match. Stop on any mismatch. The [measurement record](REVIEW.md) identifies the v2 library and service used together.
 
 Populate the remaining locked inputs with `python3 -IBS inputs.py "$EXT" --all --fetch` or use the verified copy procedure above. Allow about 21.1 GB plus the image and build space. Check the complete trees and library without loading the binary.
 

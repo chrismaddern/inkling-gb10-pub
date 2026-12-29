@@ -2,9 +2,36 @@
 
 Use a trusted single-user DGX Spark with Linux ARM64, a non-root account, working GPU access via Docker, kernel journal access and a dedicated reservation. The process must be able to read system memory, pressure and GPU state. Keep idle-device checks and ample free memory. The candidate and serial control run one at a time.
 
-First complete the [offline rebuild](README.md#rebuild-without-hardware) and [external checks](DEPENDENCIES.md). Keep the checkout and all inputs immutable. Require a pre-existing ordinary, user-owned lock file at `$HOME/.local/state/inkling-gb10/pi-exclusive.lock`. Coordinate its use with other owners. The driver obtains the lock. Never run through an admission failure.
+Complete the [offline rebuild](README.md#rebuild-without-hardware) first. Use the host preparation below for both the [external checks](DEPENDENCIES.md) and the rehearsal. Keep the checkout and all inputs immutable. Require a pre-existing ordinary, user-owned lock file at `$HOME/.local/state/inkling-gb10/pi-exclusive.lock`. Coordinate its use with other owners. The driver obtains the lock. Never run through an admission failure.
 
 The host needs at least 70 GiB of **MemFree** both before and after hashing all assets. MemAvailable is a different counter. Check for other running containers, stale lab containers, other GPU processes, pressure and kernel warnings first. The operator reads 15 minutes of recent kernel messages. The child uses the account home and `PATH=/usr/bin:/bin`. The local Docker daemon, Bash, journal tools and NVIDIA utilities must work in that environment without a remote Docker context.
+
+## Host preparation
+
+Do this before [compilation](DEPENDENCIES.md#prepare-the-highseed-compiler-inputs) and repeat the availability checks before launch. Use the invoking account's normal home, a local Docker socket at `/var/run/docker.sock` and `/usr/bin/docker` with runc and NVIDIA runtime support. The upstream launcher defaults to CPUs 5–9 and 15–19. Model files must be ordinary, single-link files owned by the invoking account. Use trusted images on a single-user system. The serving container runs as root with access to the mounted inputs.
+
+Coordinate the reservation file with every other user of this device. Only on a newly reserved host where the lock does not yet exist, create it once using exclusive creation. Keep an existing lock in place.
+
+```sh
+umask 077
+python3 -IBS - <<'PY'
+from pathlib import Path
+p = Path.home() / ".local/state/inkling-gb10/pi-exclusive.lock"
+p.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+with p.open("xb"):
+    pass
+PY
+```
+
+Confirm that the lock is a regular file you own, with a single link and read/write access. Check the local GPU, other containers including stopped lab containers, and journal access before launch. The launcher expects `NVIDIA GB10, 0`, no active containers and no stale `inkling-gb10-lab-*` containers.
+
+```sh
+/usr/bin/docker ps -a
+nvidia-smi --query-gpu=name,utilization.gpu --format=csv,noheader,nounits
+grep '^MemFree:' /proc/meminfo
+cat /proc/pressure/memory
+journalctl -k --since '15 minutes ago' --no-pager
+```
 
 ## Local configuration
 
@@ -74,4 +101,4 @@ python3 -IBS "$OUT/service/run.py" check --seal "$SEAL" --config "$CONFIG" \
   --prove-four --reference-pin "$CANDIDATE" --cold-pin "$COLD"
 ```
 
-The stricter check requires real simultaneous progress, unequal allocation, joint batches, actual specialized global attention and a credited restoration. It checks native IDs, detailed stops, request identities and zero independent reuse. A rejection or missing receipt is a failed attempt. Allow controlled shutdown, check for a clean device and examine local evidence before a new attempt. The two arm digests exclude the external client report. Record its independent digest with `sha256sum "$OUTPUT/client.json"`. Preserve failures. A failed attempt may leave compiler scratch in the output directory. Start each retry with a fresh output and config. Keep HTTP archives, endpoints, request state, logs and compiler scratch out of Git.
+The `--prove-four` check requires real simultaneous progress, unequal allocation, joint batches, actual specialized global attention and a credited restoration. It checks native IDs, detailed stops, request identities and zero independent reuse. A rejection or missing receipt is a failed attempt. Allow controlled shutdown, check for a clean device and examine local evidence before a new attempt. For the seven-request rehearsal, the two arm digests exclude the synthetic client report. Record its independent digest with `sha256sum "$OUTPUT/client.json"`. Preserve failures. A failed attempt may leave compiler scratch in the output directory. Start each retry with a fresh output and config. Keep HTTP archives, endpoints, request state, logs and compiler scratch out of Git.

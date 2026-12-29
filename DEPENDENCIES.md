@@ -16,6 +16,7 @@ INPUTS="$WORK/compiler"
 mkdir "$EXT"
 sha256sum -c - <<'HASHES'
 e5e80a8d09d9d0fe34bb5a9650ec5b9fa60a38d01e5906c1d8d9ae5b13ab6c9f  prepare.py
+25c1e2eea759682145506bad3225ff9bf1d3f28e8d08c7c7ff6fa997818930fb  inputs.py
 cf043bc459d590411aa21fa6dd630306896507e06426fd02d9626746ecbe72f4  head_inputs.py
 8e8182905a79d9ac42b79f2f3e7ff5ea079b057e8e0a91925225cac768723ab1  capsule/rebuild.py
 HASHES
@@ -30,7 +31,7 @@ The preparation helper copies the capsule outside the checkout. Its reconstructi
 
 ## Supply external files
 
-Run `python3 -IBS inputs.py "$EXT" --fetch` to download the 48 source files (2.6 MB) anonymously. Add `--all` only when ready for the full set, roughly 21.1 GB plus working space. For a previously obtained ordinary file tree use `--copy "$SOURCE"` instead of `--fetch`. Omit both options to check the selected files already in place. The tool verifies each file before installing it and leaves existing files untouched. It resumes at completed files. A modified local file stops the operation. No API token or credentials are needed for public inputs. If a publisher restricts access, obtain the approved files directly under their terms.
+Run `python3 -IBS inputs.py "$EXT" --fetch` to download the 48 source files (2.6 MB) anonymously. Add `--all` only when ready for the full set, roughly 21.1 GB plus working space. For a previously obtained ordinary file tree use `--copy "$SOURCE"` instead of `--fetch`. Omit both options to check the selected files already in place. The tool verifies each file before installing it and leaves existing files untouched. It resumes at completed files. A partial download restarts at the beginning of that file. This installer uses direct HTTPS without environment proxy settings. The copy option accepts an absolute, separate source tree of regular single-link files. A modified local file stops the operation. No API token or credentials are needed for public inputs. If a publisher restricts access, obtain the approved files directly under their terms.
 
 The original preparation example above starts from scratch. If the README rebuild is already complete, keep its OUT and SEAL values and create a new 0700 EXT directory and a fresh, absent INPUTS path in WORK.
 
@@ -80,7 +81,7 @@ nvcc -std=c++20 -O3 --expt-relaxed-constexpr -arch=sm_121a --shared -Xcompiler -
   "$FRESH/rows.cu" -o /opt/out/highseed.so
 ```
 
-Rebuild independently in two fresh directories. Require both libraries to match SHA-256 `5bca6055cfa4a4ed30315f5eab6c51767c8468353aca38c4be9e60460bf450b7` before placing one at `EXT/highseed.so`. **Stop if either digest differs.** Binary reproducibility remains unconfirmed. A different binary requires separate review and validation.
+Rebuild independently in two fresh directories. Require both libraries to match SHA-256 `5bca6055cfa4a4ed30315f5eab6c51767c8468353aca38c4be9e60460bf450b7` before placing one at `EXT/highseed.so`. **Stop if either digest differs.** Two independent compiles with the original recipe produced different digests, and neither matched this required digest. The v1 service therefore cannot currently be rebuilt by an outside operator from these instructions alone. A different binary requires separate review and validation.
 
 Populate the remaining locked inputs. Allow about 21.1 GB plus the image and build space. Check the complete trees and library without loading the binary.
 

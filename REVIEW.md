@@ -2,6 +2,12 @@
 
 **Private review in progress. No ranked result is attached to this package.** The original research harness and this independent owner package have different host entry points and source mounts. A matching engine command is useful evidence of lineage. It cannot identify two packages as the same measured build.
 
+## Independent checks
+
+On December 29, 2026 a fresh private clone reconstructed all 198 files, both service inventories and the proof. The 48 required source inputs were available without credentials. Both preparations matched on the rendered command, all 22 edits to 18 modules, three generated kernel sources and the two compiler inputs. All 607 dependencies smaller than 100 MB, including those 48, were checked against their content identities. Separate one-byte range requests confirmed access and total length for the three larger files. A range response cannot attest the remaining contents. Always verify the complete local model, stack and library before serving.
+
+The historical build produced two 7,141,656-byte libraries with different SHA-256 values in the pinned image. Neither matched the measured library. Neither was used for serving. The original historical binary is excluded from this repository. Keep that build's results separate from any new compiler recipe.
+
 ## Before releasing
 
 - Complete source and dependency review, including credit, applicable license and modification notices, private content and distribution rights. Inspect the entire proposed release history, generated manifests and all paths an outside operator would receive.

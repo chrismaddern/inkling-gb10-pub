@@ -2,7 +2,7 @@
 
 A single-GB10 serving experiment for **Thinking Machines Inkling-2-Mini**. The package reconstructs a four-request SGLang worker and a separate, serial greedy reference from detached sources. Both use the same target, template and tokenizer. The comparison runs locally on one dedicated DGX Spark.
 
-**Release candidate under review.** This checkout does not yet carry a ranked measurement. Publishing it requires dependency and redistribution review, a reproducible compiled head, hardware checks and new evidence for the release configuration. Do not associate another launcher’s result with this revision.
+**Version 1 under private review.** The original NVCC recipe produced two different library hashes from identical sources. The source checks below work, but independent hardware use is blocked at the original binary check. This checkout does not yet carry a ranked measurement. Publishing it requires dependency and redistribution review, a reproducible compiled head, hardware checks and new evidence for the release configuration. Do not associate another launcher’s result with this revision.
 
 ## What changes
 
@@ -13,15 +13,16 @@ A single-GB10 serving experiment for **Thinking Machines Inkling-2-Mini**. The p
 
 ## Rebuild without hardware
 
-Use a trusted, clean checkout, POSIX CPython 3.11 or later and no concurrent writers. No dependencies need to be installed for reconstruction. Use a fresh output path outside Git, under a real directory owned by the current user with mode 0700.
+Use a trusted, clean checkout, POSIX CPython 3.11 or later and no concurrent writers. No dependencies need to be installed for reconstruction. Use a fresh output path outside Git, under a real directory owned by the current user with mode 0700. Preserve LF and keep the capsule free of extra files, even ignored bytecode. Put the workspace on local disk with hard-link support. A RAM-backed directory competes with the model for memory on a GB10. The commands assume a disk-backed home directory.
 
 ```sh
 set -eu
 umask 077
+WORK="$(mktemp -d "$HOME/inkling-build.XXXXXXXX")"
+WORK="$(cd "$WORK" && pwd -P)"
+export TMPDIR="$WORK"
 python3 -IBS test_prepare.py -v
 python3 -IBS test_inputs.py -v
-WORK="$(mktemp -d)"
-WORK="$(cd "$WORK" && pwd -P)"
 OUT="$WORK/bundle"
 python3 -IBS prepare.py "$OUT"
 SEAL=3d775ac2c4a73be47f71efa9260771de4dbeda9efa1371eacccb5db3ccb9134c

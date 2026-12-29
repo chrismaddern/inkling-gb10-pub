@@ -8,6 +8,12 @@ On December 29, 2026 a fresh private clone reconstructed all 198 files, both ser
 
 The historical build produced two 7,141,656-byte libraries with different SHA-256 values in the pinned image. Neither matched the measured library. Neither was used for serving. The original historical binary is excluded from this repository. Keep that build's results separate from any new compiler recipe.
 
+## Version 2
+
+The new compiler recipe uses a fixed input path and seed. Three isolated builds yielded the same 7,141,656-byte library with SHA-256 `5069728f068c24047b763fd9550d8d4a08526464af77298a7878b39e411cd581`. Verify it independently before use. The candidate launch command changed only at the library identity. The ordered source edits and both compiler inputs remain the same.
+
+The v1 synthetic replay stopped during final validation. The checker applied the control's zero-reuse rule while reading the candidate log. The corrected checker identifies the source of each log explicitly. It still rejects any snapshot event on the independent control, compares both archives, and reconciles the candidate's actual reuse. The failure remains recorded against v1. Neither a corrected audit nor a successful compiler test qualifies a new engine for ranking.
+
 ## Before releasing
 
 - Complete source and dependency review, including credit, applicable license and modification notices, private content and distribution rights. Inspect the entire proposed release history, generated manifests and all paths an outside operator would receive.

@@ -21,7 +21,7 @@ class TestReconstruction(unittest.TestCase):
             self.assertEqual(result['files'],198)
             self.assertFalse(result['launched'])
             self.assertEqual(result['seals']['service'],
-                             '3d775ac2c4a73be47f71efa9260771de4dbeda9efa1371eacccb5db3ccb9134c')
+                             '4a65da98e9a4d4b3ab0b106ce735080abb7dbf78df0ee07da300ba76ae383c32')
             self.assertTrue(all(not f.stat().st_mode & 0o077 for f in output.rglob('*')))
 
     def test_reconstruct_and_refuse_overwrite(self):

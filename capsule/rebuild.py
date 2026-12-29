@@ -9,17 +9,17 @@ import sys
 
 
 # Authenticate this program separately before execution. All source inputs bind to INPUTS.
-INPUTS = '83c8eb770985d7bf248ce74add45718bd83a21d8f4d40e8523ff241bb4cb1612'
-VERSION = 'source-capsule-v1'
+INPUTS = 'e4306d1dd22174c8903c71c9d8057270e17c05ffe6677e0e6f12913d0638a819'
+VERSION = 'source-capsule-v2'
 ROOTS = {
-    'proof/worker/engine':'2651ea2cfcdf4fb542b0318256304c58f815264a24b0384c35cd5e35ddead48b',
-    'service/candidate':'767b5d1e4c99eb2727dad907800beb48d8cd6a5f500ee7ec1e0be2d06fda7b8c',
-    'service/cold':'655b967dc8672bf5493eab1e8ce867515e606cafbede831b4a4f9fd31b0b9c45',
-    'proof':'c4c8db026b1544d0168b12d043481641573c2c9debd6a195cfb2b164d30f25d1',
-    'service':'3d775ac2c4a73be47f71efa9260771de4dbeda9efa1371eacccb5db3ccb9134c',
+    'proof/worker/engine':'7d6fcf7873f9d7981ed594e6ec4ae39366f4c461b729c61d3b9c8fb8c29aa352',
+    'service/candidate':'1e008f6201380d678ff1e9f1223cab0caf599366381e0fdfdc9b86f93eac89c7',
+    'service/cold':'0ea8482dd25f50c68a1f2f741239ee744a97f062aae4cd471c5579035c2c3715',
+    'proof':'570737275884767868950ef594ee915a15b2ba3992df73f85bae931096c37d2e',
+    'service':'4a65da98e9a4d4b3ab0b106ce735080abb7dbf78df0ee07da300ba76ae383c32',
 }
 DRIVERS = {
-    'proof/verify.py':'b06d914e623b0c2011e94e1ffef2684411aa6fafa3810705b36b39a5fabb117e',
+    'proof/verify.py':'e5997adcc240360c0ff5f559300911e696a3a5c238a594f8c306e003b6bff246',
     'service/run.py':'0f7cd9fb4bd4b94b59020e07bbd62194212e751fd36805d9aab296bd09def441',
 }
 

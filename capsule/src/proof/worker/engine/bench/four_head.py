@@ -9,7 +9,7 @@ from bench import four_crimp as base
 from bench.wise_runtime import once
 from research.head import runtime as stock
 
-LIBRARY = "5bca6055cfa4a4ed30315f5eab6c51767c8468353aca38c4be9e60460bf450b7"
+LIBRARY = "5069728f068c24047b763fd9550d8d4a08526464af77298a7878b39e411cd581"
 FLAGS = {"INKLING_HIGHSEED_HEAD": "1", "INKLING_ASSURANCE": "1", stock.FLAG: LIBRARY}
 INSTALL = "PYTHONPATH=/opt/inkling-bench python3 -m research.wide.runtime && "
 GUARD = "Four head: greedy admission installed"

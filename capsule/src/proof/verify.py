@@ -11,13 +11,13 @@ import sys
 from types import ModuleType
 
 HERE = Path(__file__).absolute().parent
-VERSION = 'projected-far-sources-v1'
+VERSION = 'projected-far-sources-v2'
 ASSETS = 'f2966b286ccb9aa4daeed8fbc5f38c4536d351c21b57936a9cd18241b37eed2f'
-CHECK = 'bc5c1e4ec2fe2f06d72abe8c19ad2051b01b976a3f38f5651d3eb81c4ac1d648'
+CHECK = '0be0a325de0cf5b51b17786ecd4e5f8f0fa305063a156f1d15827b5f9c1db4a4'
 PICO = 'stack/overlays/n361-s3b-p/recipe/overlay/inkling_pico12'
 HEADER = '2527a7921a2c4c9860e39c5b61ec2db75325b64213bf203ebc34631edf47d4e6'
 UNIT = 'fbf6f61df2099929bf8a7dba0ef99d6b119bfad851545e0aecf69b1ffa922f0e'
-BINARY = '5bca6055cfa4a4ed30315f5eab6c51767c8468353aca38c4be9e60460bf450b7'
+BINARY = '5069728f068c24047b763fd9550d8d4a08526464af77298a7878b39e411cd581'
 
 
 def need(ok):

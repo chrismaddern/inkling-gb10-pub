@@ -11,9 +11,9 @@ import tempfile
 
 
 BASE = Path(__file__).resolve().parent
-DRIVER = '8e8182905a79d9ac42b79f2f3e7ff5ea079b057e8e0a91925225cac768723ab1'
-SERVICE = '3d775ac2c4a73be47f71efa9260771de4dbeda9efa1371eacccb5db3ccb9134c'
-PROOF = 'c4c8db026b1544d0168b12d043481641573c2c9debd6a195cfb2b164d30f25d1'
+DRIVER = 'd9cf91af24852a740fff083af1a2e6b58ed04315936f1fd7fbf34784295476a3'
+SERVICE = '4a65da98e9a4d4b3ab0b106ce735080abb7dbf78df0ee07da300ba76ae383c32'
+PROOF = '570737275884767868950ef594ee915a15b2ba3992df73f85bae931096c37d2e'
 CLIENT = '5ab7dab7269036b1428e5b5806d1c9590e7136f37e7c657edf3d89863b695d17'
 
 
@@ -53,10 +53,10 @@ def prepare(dest):
             data = plain(p)
             count += 1
             size += len(data)
-            require(count<=106 and size<=791024)
+            require(count<=106 and size<=791112)
             with target.open('xb') as f:
                 f.write(data)
-        require((count,size)==(106,791024) and sha256(plain(work/'rebuild.py')).hexdigest()==DRIVER)
+        require((count,size)==(106,791112) and sha256(plain(work/'rebuild.py')).hexdigest()==DRIVER)
         def run(script,*args):
             cmd = [sys.executable,'-IBS',script,*args]
             return json.loads(subprocess.run(cmd,cwd=root,env={'PATH':'','HOME':str(work)},

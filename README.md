@@ -2,7 +2,7 @@
 
 A single-GB10 serving experiment for **Thinking Machines Inkling-2-Mini**. The package reconstructs a four-request SGLang worker and a separate, serial greedy reference from detached sources. Both use the same target, template and tokenizer. The comparison runs locally on one dedicated DGX Spark.
 
-**Version 1 under private review.** The original NVCC recipe produced two different library hashes from identical sources. The source checks below work, but independent hardware use is blocked at the original binary check. This checkout does not yet carry a ranked measurement. Publishing it requires dependency and redistribution review, a reproducible compiled head, hardware checks and new evidence for the release configuration. Do not associate another launcher’s result with this revision.
+**Version 2 under private review.** This checkout does not yet carry a ranked measurement. Publishing it requires dependency and redistribution review, independent reproduction, hardware qualification and new evidence for the release configuration. Do not associate another launcher’s result with this revision.
 
 ## What changes
 
@@ -23,10 +23,12 @@ WORK="$(cd "$WORK" && pwd -P)"
 export TMPDIR="$WORK"
 python3 -IBS test_prepare.py -v
 python3 -IBS test_inputs.py -v
+python3 -IBS test_v2.py -v
+python3 -IBS test_replay.py -v
 OUT="$WORK/bundle"
 python3 -IBS prepare.py "$OUT"
-SEAL=3d775ac2c4a73be47f71efa9260771de4dbeda9efa1371eacccb5db3ccb9134c
-PROOF=c4c8db026b1544d0168b12d043481641573c2c9debd6a195cfb2b164d30f25d1
+SEAL=4a65da98e9a4d4b3ab0b106ce735080abb7dbf78df0ee07da300ba76ae383c32
+PROOF=570737275884767868950ef594ee915a15b2ba3992df73f85bae931096c37d2e
 python3 -IBS "$OUT/service/run.py" inspect --seal "$SEAL"
 python3 -IBS "$OUT/proof/verify.py" --seal "$PROOF" --review
 ```
@@ -37,6 +39,6 @@ The 106 files under [capsule](capsule/) expand to 198 files with five authentica
 
 1. Follow [dependency and compiler instructions](DEPENDENCIES.md). Check all 48 source inputs, the launcher, model trees and Highseed library. The image, external source inputs, weights and generated binaries are not distributed with this checkout.
 2. Use [the owner procedure](RUN.md) to exercise the candidate and then the independent control. Require every token ID and detailed stop to match. The synthetic client exercises four simultaneous requests, prompt restoration and salt rotation. It produces no leaderboard score.
-3. For a ranked run, first resolve the release gates in [REVIEW.md](REVIEW.md). Use the unmodified upstream harness separately. Preserve the precise revision, raw result, checksums and all attempts.
+3. For a ranked run, first resolve the release gates in [REVIEW.md](REVIEW.md). Use the [external benchmark procedure](BENCHMARK.md) with the unmodified upstream client. Preserve the precise revision, raw result, checksums and all attempts.
 
 Original code follows the repository [license](LICENSE). See [attribution and remaining review](NOTICE.md) for dependencies.

@@ -1,4 +1,4 @@
-# Projected-far v1 dependency setup
+# Projected Far v2 dependency setup
 
 The source capsule reconstructs an offline verifier and a separate, bounded service adapter. It includes neither model weights nor a compiled output head. CPU verification checks source identity. It does not establish binary reproducibility, device compatibility, output parity or permission to redistribute.
 
@@ -15,19 +15,20 @@ EXT="$WORK/external"
 INPUTS="$WORK/compiler"
 mkdir "$EXT"
 sha256sum -c - <<'HASHES'
-e5e80a8d09d9d0fe34bb5a9650ec5b9fa60a38d01e5906c1d8d9ae5b13ab6c9f  prepare.py
-25c1e2eea759682145506bad3225ff9bf1d3f28e8d08c7c7ff6fa997818930fb  inputs.py
-cf043bc459d590411aa21fa6dd630306896507e06426fd02d9626746ecbe72f4  head_inputs.py
-8e8182905a79d9ac42b79f2f3e7ff5ea079b057e8e0a91925225cac768723ab1  capsule/rebuild.py
+7574dd49a8ee4ef545838cd5cf6dbb79d7c6738a03eb3a659c04ed21fbd43846  prepare.py
+fe6662c03fc0cc0aef72c617b38357979e78300ed29dd63b50131028c69f0d6c  inputs.py
+e9f2fb6375244ab1042f0498355c9e1ac5a5df1ec86dc5e841721ca7e5f67ddc  head_inputs.py
+d9cf91af24852a740fff083af1a2e6b58ed04315936f1fd7fbf34784295476a3  capsule/rebuild.py
+ff8f3223252a7f21a06ee1bd6518f6be555634ce666e89841258e2655bc05eb3  compile_v2.py
 HASHES
 python3 -IBS prepare.py "$OUT"
-PROOF=c4c8db026b1544d0168b12d043481641573c2c9debd6a195cfb2b164d30f25d1
-SEAL=3d775ac2c4a73be47f71efa9260771de4dbeda9efa1371eacccb5db3ccb9134c
+PROOF=570737275884767868950ef594ee915a15b2ba3992df73f85bae931096c37d2e
+SEAL=4a65da98e9a4d4b3ab0b106ce735080abb7dbf78df0ee07da300ba76ae383c32
 python3 -IBS "$OUT/service/run.py" inspect --seal "$SEAL"
 python3 -IBS "$OUT/proof/verify.py" --seal "$PROOF" --review
 ```
 
-The preparation helper copies the capsule outside the checkout. Its reconstruction driver checks the 105 files alongside `rebuild.py` against aggregate SHA-256 `83c8eb770985d7bf248ce74add45718bd83a21d8f4d40e8523ff241bb4cb1612` and reconstructs 198 files. Reject partial output or any mismatch. Keep files 0600 and directories 0700. Preserve LF endings.
+The preparation helper copies the capsule outside the checkout. Its reconstruction driver checks the 105 files alongside `rebuild.py` against aggregate SHA-256 `e4306d1dd22174c8903c71c9d8057270e17c05ffe6677e0e6f12913d0638a819` and reconstructs 198 files. Reject partial output or any mismatch. Keep files 0600 and directories 0700. Preserve LF endings.
 
 ## Supply external files
 
@@ -73,17 +74,25 @@ python3 -IBS head_inputs.py "$OUT/proof" "$EXT" "$INPUTS"
 
 Require SHA-256 `2527a7921a2c4c9860e39c5b61ec2db75325b64213bf203ebc34631edf47d4e6` for the hardened header and `fbf6f61df2099929bf8a7dba0ef99d6b119bfad851545e0aecf69b1ffa922f0e` for `rows.cu`.
 
-The pinned Linux ARM64 image is `lmsysorg/sglang@sha256:ee7b5f2e97a68a122f172f26bbb6bc76f7f3e505999f302059364fd4d44eefaf`. Check the local image ID separately against `sha256:562da78087e2b2cdd20e57c8129f716f312e404481d5f961564d5b9bbe3f93ec`. Use an isolated compiler environment without network, credentials, models or GPU access. Expose only the Pico include subtree read-only at the path below. Place both files from `INPUTS` together in a fresh directory named by `FRESH`, and use an empty writable `/opt/out`. The locked invocation is
+The pinned Linux ARM64 image is `lmsysorg/sglang@sha256:ee7b5f2e97a68a122f172f26bbb6bc76f7f3e505999f302059364fd4d44eefaf`. Check the local image ID separately against `sha256:562da78087e2b2cdd20e57c8129f716f312e404481d5f961564d5b9bbe3f93ec`. The v2 compiler helper stages six checked files in an isolated CPU-only container with no network or GPU access. Two fresh containers must produce identical bytes matching the independent SHA-256 below. No unverified library is installed. Use a fresh external tree without any existing highseed.so. Use the local Linux ARM64 Docker socket with the image preloaded. Docker must be on /usr/bin/docker, work without root and have no other containers running. The helper shares the same reservation and lock file as the service. See [host instructions](RUN.md).
 
 ```sh
-nvcc -std=c++20 -O3 --expt-relaxed-constexpr -arch=sm_121a --shared -Xcompiler -fPIC \
-  -I /opt/forge-stock/overlays/n361-s3b-p/recipe/overlay/inkling_pico12/third_party/pico \
-  "$FRESH/rows.cu" -o /opt/out/highseed.so
+python3 -IBS compile_v2.py "$INPUTS" "$EXT"
+# Only on the dedicated, authorized host during its exclusive window
+export INKLING_APPROVED_HOST="$(hostname)" INKLING_CPU_BUILD=1
+python3 -IBS compile_v2.py "$INPUTS" "$EXT" --build
+unset INKLING_CPU_BUILD
 ```
 
-Rebuild independently in two fresh directories. Require both libraries to match SHA-256 `5bca6055cfa4a4ed30315f5eab6c51767c8468353aca38c4be9e60460bf450b7` before placing one at `EXT/highseed.so`. **Stop if either digest differs.** Two independent compiles with the original recipe produced different digests, and neither matched this required digest. The v1 service therefore cannot currently be rebuilt by an outside operator from these instructions alone. A different binary requires separate review and validation.
+The canonical invocation in each fresh container uses a fixed source path and [NVCC seed](https://docs.nvidia.com/cuda/cuda-compiler-driver-nvcc/index.html).
 
-Populate the remaining locked inputs. Allow about 21.1 GB plus the image and build space. Check the complete trees and library without loading the binary.
+```sh
+nvcc -std=c++20 -O3 --expt-relaxed-constexpr -arch=sm_121a --shared -Xcompiler -fPIC   --frandom-seed=20261229   -I /opt/forge-stock/overlays/n361-s3b-p/recipe/overlay/inkling_pico12/third_party/pico   /opt/in/rows.cu -o /opt/out/highseed.so
+```
+
+Both libraries must match SHA-256 `5069728f068c24047b763fd9550d8d4a08526464af77298a7878b39e411cd581`. The helper creates `$EXT/highseed.so` only after both match. Stop on any mismatch. The earlier unseeded build could not be reproduced byte for byte. This version has a separate library and launch identity. It needs its own evidence.
+
+Populate the remaining locked inputs with `python3 -IBS inputs.py "$EXT" --all --fetch` or use the verified copy procedure above. Allow about 21.1 GB plus the image and build space. Check the complete trees and library without loading the binary.
 
 ```sh
 python3 -IBS "$OUT/proof/verify.py" --seal "$PROOF" --assets "$EXT"

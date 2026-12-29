@@ -98,7 +98,7 @@ def execute(a,name,probe,ref):
     warm.exact(rows(a.out),ref,native)
 
 
-def events(folder):
+def events(folder, *, cold):
     def parts(stem):
         data=(folder/(stem+'.log')).read_text()
         items=[s.split(snap.EVENT,1)[1] for s in data.splitlines() if snap.EVENT in s]
@@ -106,7 +106,7 @@ def events(folder):
         return items
     pre,post=parts('before'),parts('after')
     need(pre==post[:len(pre)] and parts('server')==post)
-    if COLD:
+    if cold:
         need(not post)
     lines=post[len(pre):]
     return [json.loads(v) for v in lines],'\n'.join(snap.EVENT+v for v in lines)
@@ -152,11 +152,11 @@ def attest(a):
     use=core.active()
     pools=use.admission(start,policy,n)
     need(pools==use.admission(log,policy,n))
-    cuts,raw=events(folder)
+    cuts,raw=events(folder, cold=COLD)
     more={}
     if COLD:
         need(not win.witnesses(post) and snap.MARK not in start+log)
-        compare(ref,result,events(a.reference)[0],records(a.reference),index)
+        compare(ref,result,events(a.reference, cold=False)[0],records(a.reference),index)
     else:
         ranked_cuts.verify(start,pools)
         ranked_cuts.verify(log,pools)

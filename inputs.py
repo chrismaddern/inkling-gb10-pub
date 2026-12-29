@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, ProxyHandler, build_opener
 
 LOCK = Path(__file__).resolve().parent/'capsule/src/proof/build.json'
-DIGEST = '6f7ab6f205ad9eed2917717154ed78df86ff9cef993340f284cc971277082374'
+DIGEST = '3f8d8b0589a2011631412424448bc3752fb4b502b55f377d60f71737de1d7579'
 
 
 def require(value):

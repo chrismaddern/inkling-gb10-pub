@@ -1,0 +1,17 @@
+__pycache__/
+*.pyc
+*.so
+*.safetensors
+*.log
+*.jsonl
+*.tar
+*.tar.gz
+*.bin
+.env*
+config.json
+endpoint
+output/
+bundle/
+external/
+sessions/
+*.key

@@ -26,7 +26,7 @@ _op=None
 
 def enabled():
     v=os.getenv(FLAG)
-    if (os.getenv(occ.ENV)!='sector16' or os.getenv('INKLING_CONTINUOUS_POLICY')!='fixed8'
+    if (os.getenv(occ.ENV)!='sector16' or os.getenv('INKLING_CONTINUOUS_POLICY')!='fixed16'
             or os.getenv('SGLANG_RAGGED_VERIFY_MODE')!='compact' or os.getenv('INKLING_ZERO_WATCH') is not None):
         raise ValueError('sector16 only')
     if v!='1' or any(os.getenv(key)!='1' for key in REQUIRED):
@@ -168,7 +168,7 @@ def check(log):
         raise ValueError(error)
     warm = {}
     for line in lines[2:]:
-        m = re.fullmatch(r'capture ([1-4]) ([458]) (4|8|16) (\d+) 44 20 (\d+)',line)
+        m = re.fullmatch(r'capture ([1-8]) (2|3|4|5|8|16) (4|8|16) (\d+) 44 20 (\d+)',line)
         if not m:
             raise ValueError(error)
         n,label,rows,reps,total = map(int,m.groups())

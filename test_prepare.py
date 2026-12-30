@@ -18,10 +18,10 @@ class TestReconstruction(unittest.TestCase):
         self.assertEqual(p.returncode==0, valid, p.stderr[:240])
         if valid:
             result = json.loads(p.stdout)
-            self.assertEqual(result['files'],198)
+            self.assertEqual(result['files'],212)
             self.assertFalse(result['launched'])
             self.assertEqual(result['seals']['service'],
-                             '4a65da98e9a4d4b3ab0b106ce735080abb7dbf78df0ee07da300ba76ae383c32')
+                             '356f9c373e5918007e0797ae037f2f4ea250bf3d246869127d8f767feaa6348f')
             self.assertTrue(all(not f.stat().st_mode & 0o077 for f in output.rglob('*')))
 
     def test_reconstruct_and_refuse_overwrite(self):

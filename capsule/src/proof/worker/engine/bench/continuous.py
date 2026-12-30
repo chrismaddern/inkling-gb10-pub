@@ -47,7 +47,7 @@ def scheduler(text):
                   '        self._continuous.drain()\n', after=True)
     text = splice(text, '        self._bind_pp_arrival_prefetch(req, recv_req)\n',
                   '        if not self._continuous.supported(req):\n'
-                  '            self._reject_bad_request(req, "Greedy generation required. Log probabilities only available for one-token requests")\n'
+                  '            self._reject_bad_request(req, "Greedy generation required. Output log probabilities support up to five alternatives")\n'
                   '            return\n')
     # Adjust BEFORE the adder charges pages. Never replace its physical pool,
     # recurrent-state, tile, chunk continuation or retraction accounting.
@@ -85,6 +85,10 @@ def render(recipe: bytes, *, slots: int, policy='target', chunk=1024) -> str:
         # No one-request shortcuts, selector overwrite or fused acceptance.
         script = base_render(recipe, mode='fixed', stock_accept=True, disable_sam=True,
                              ablate_verify_kernels=True, draft_width=4 if policy == 'fixed4' else 8)
+    if policy=='fixed16':
+        if slots!=8:
+            raise ValueError('expected eight running slots')
+        script=once(script,'--speculative-num-draft-tokens 8','--speculative-num-draft-tokens 16')
     if policy in COMPACT:
         # Do not replay a graph keyed by rows: 2x4 and 1x8 have different KV
         # owners and convolution strides. Keep the matched compact control eager too.

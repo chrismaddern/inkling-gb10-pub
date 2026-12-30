@@ -1,12 +1,12 @@
-# Reproduce Projected Far v2 on one Spark
+# Reproduce Projected Far v3 on one Spark
 
-Use the [measured engine](https://github.com/chrismaddern/inkling-gb10-pub/tree/656d561baf323ad3fa81e054e68e21ae187f4c70) and [SparkModelBench Protocol 5](https://github.com/Enntity/sparkmodelbench/tree/7795f1059db6fe66ace5d42981002f9770a76063). The external client measures one process across seven lanes and four capability probes. The [serial reference](RUN.md#independent-check) runs afterward to check every native ID and detailed stop.
+Use the exact frozen checkout and [SparkModelBench Protocol 6](https://github.com/Enntity/sparkmodelbench/tree/f15d5a4014d90225519d55a57a62e8652780f015). The external client measures one process across seven lanes, the generation capture and four capability probes. The [serial reference](RUN.md#independent-check) runs afterward to check every native ID and detailed stop.
 
 ## Before serving
 
-1. [Check out the measured revision](README.md#check-out-the-measured-revision), [build the service](DEPENDENCIES.md) and [rehearse both arms](RUN.md). Preserve the rehearsal separately. Use a dedicated single-user machine. The endpoint and trial appear in the local client's process arguments.
-2. Prepare two shells on that host. In the **server shell**, keep `RELEASE`, `OUT`, `SEAL`, `PROOF` and `EXT` from the build. Choose a fresh, empty 0700 `WORK` directory on local disk. Repeat the configuration block in [RUN.md](RUN.md#local-configuration) with **`requests=1024, seconds=7200`** in place of `requests=7, seconds=300`. Keep `--prove-four`. Both processes must start with fresh compiler directories and no prior request state.
-3. In the **client shell**, set `RELEASE`, `CONFIG` and `OUTPUT` to the same absolute physical paths as the server. Keep this guide on `main` available alongside the detached checkout. Neither benchmark files nor evidence may be mounted into the service. The following commands create a separate client directory next to `OUTPUT`, outside Git and all service inputs. Run them in order with Bash and no shell tracing.
+1. [Check out the source](README.md#check-out-the-source), [build the service](DEPENDENCIES.md) and [rehearse both arms](RUN.md). Preserve the rehearsal separately. Use a dedicated single-user machine. The endpoint and trial appear in the local client's process arguments.
+2. Prepare two shells on that host. In the **server shell**, keep `RELEASE`, `OUT`, `SEAL`, `PROOF` and `EXT` from the build. Choose a fresh, empty 0700 `WORK` directory on local disk. Repeat the configuration block in [RUN.md](RUN.md#local-configuration) with **`requests=1024, seconds=7200`** in place of `requests=15, seconds=300`. Keep `--prove-four`. Both processes must start with fresh compiler directories and no prior request state.
+3. In the **client shell**, set `RELEASE`, `CONFIG` and `OUTPUT` to the same absolute physical paths as the server. Use the guide from the same frozen revision. Neither benchmark files nor evidence may be mounted into the service. The following commands create a separate client directory next to `OUTPUT`, outside Git and all service inputs. Run them in order with Bash and no shell tracing.
 
 ## Client setup
 
@@ -16,7 +16,7 @@ Use an independent checkout of the official client. Verify the pins and prepare 
 set +x
 set -eu
 umask 077
-REVISION=656d561baf323ad3fa81e054e68e21ae187f4c70
+REVISION="$(git -C "$RELEASE" rev-parse HEAD)"
 test "$(git -C "$RELEASE" rev-parse HEAD)" = "$REVISION"
 test -z "$(git -C "$RELEASE" status --porcelain)"
 test -d "$OUTPUT"
@@ -28,14 +28,16 @@ APPLIANCE="$CLIENT/appliance.json"
 mkdir "$CLIENT"/{bin,config,tmp,owned}
 git clone https://github.com/Enntity/sparkmodelbench.git "$SUITE"
 cd "$SUITE"
-git checkout --detach 7795f1059db6fe66ace5d42981002f9770a76063
+git checkout --detach f15d5a4014d90225519d55a57a62e8652780f015
 git submodule update --init --recursive
 test "$(git -C upstream/rigmark rev-parse HEAD)" = 946394fa53db83a6865f6e3ae56594e1c299fb2a
 test "$(git -C upstream/rigmark-quality rev-parse HEAD)" = 818ce2781b8e2dd060f77154655abf9dcea4441f
 test -z "$(git status --porcelain)"
 sha256sum -c - <<'PINS'
-82973223b9a26cefca44ace69b6c1040249828cd6e683075901f965994a2c105  run.py
-37e8267867c5a89a424bd880602eef42e55e4cab9c593a2067ab85bae7ad4664  protocol.json
+02786d76bfa941222495f7086016dee232a9bbf2c3ea32d3962e3195619f760b  run.py
+37e8267867c5a89a424bd880602eef42e55e4cab9c593a2067ab85bae7ad4664  protocol5.json
+61ad9241b1ca322d2fd10f9c33d19b4277c608b869826b42439a48483cd44d64  protocol.json
+01d4adf4a2c4060ba29053607bf367fa0caadb161ae2fdbe9405d6281f5e9140  leaderboard/protocol6.py
 aa6fc5bb280436818f1ff2a89cc7aa96a752c5484143027e793bc24817de0348  upstream/rigmark-quality/quality_suite/Dockerfile
 PINS
 TAG=rigmark-quality-runtime:0.4
@@ -44,15 +46,15 @@ JUDGE_IMAGE="$(/usr/bin/docker image inspect --format '{{.Id}}' "$TAG")"
 printf '%s\n' "$JUDGE_IMAGE" > "$CLIENT/judge-image"
 ```
 
-The recorded judge image ID was `sha256:4a883c3e6fc859bae10a3947c936028425421bedf7e7b0b1073342ca14d9752c`. Record the actual ID and any difference. A new Dockerfile build may resolve newer packages. The [judge wrapper](#judge-wrapper) below pins the local image ID, disables pulls, selects runc, tracks container IDs and applies the same 128-process, 2 GiB and two-CPU limits to gofmt. It leaves upstream checks and scoring intact.
+The expected judge image ID is `sha256:4a883c3e6fc859bae10a3947c936028425421bedf7e7b0b1073342ca14d9752c`. Record the actual ID and any difference. A new Dockerfile build may resolve newer packages. The [judge wrapper](#judge-wrapper) below pins the local image ID, disables pulls, selects runc, tracks container IDs and applies the same 128-process, 2 GiB and two-CPU limits to gofmt. It leaves upstream checks and scoring intact.
 
-### Prepare the two client files
+### Prepare the client files
 
-The following block extracts the [appliance settings](#appliance-settings) and [judge wrapper](#judge-wrapper) from this guide. Review both before running. Use a full clone as in the README. Read the guide from `origin/main` in that clone. The service continues to run at `656d561`.
+The following block extracts the [appliance settings](#appliance-settings) and [judge wrapper](#judge-wrapper) from this guide. Review both before running. The extraction also writes the Protocol 6 execution disclosure and substitutes the current commit into the appliance description.
 
 ```sh
-git -C "$RELEASE" show origin/main:BENCHMARK.md > "$CLIENT/guide.md"
-python3 -IBS - "$CLIENT" <<'PY'
+git -C "$RELEASE" show "$REVISION":BENCHMARK.md > "$CLIENT/guide.md"
+python3 -IBS - "$CLIENT" "$REVISION" <<'PY'
 from hashlib import sha256
 from pathlib import Path
 import json, sys
@@ -62,17 +64,23 @@ def block(language):
     marker = "\n" + chr(96) * 3 + language + "\n"
     body, = guide.split(marker)[1:]
     return body.split("\n" + chr(96) * 3 + "\n", 1)[0].encode() + b"\n"
-metadata, guard = block("json"), block("python")
-assert json.loads(metadata)["build_revision"] == "656d561baf323ad3fa81e054e68e21ae187f4c70"
+templates, guard = json.loads(block("json")), block("python")
+appliance = templates["appliance"]
+assert appliance["build_revision"] == "CHECKOUT_REVISION"
+appliance["build_revision"] = sys.argv[2]
+def packed(data):
+    return (json.dumps(data, sort_keys=True, separators=(",", ":")) + "\n").encode()
+metadata, execution = packed(appliance), packed(templates["execution"])
+assert json.loads(metadata)["build_revision"] == sys.argv[2]
 assert sha256(guard).hexdigest() == "ebf77a9310807db6c74a354eb597ee8afae921689f5c51629c16ecbdd9447787"
-for file, data in [(client / "appliance.json", metadata), (client / "bin/docker", guard)]:
+for file, data in [(client / "execution.json", execution), (client / "appliance.json", metadata), (client / "bin/docker", guard)]:
     with file.open("xb") as f:
         f.write(data)
 (client / "bin/docker").chmod(0o500)
 PY
 ```
 
-Check `$APPLIANCE` against the actual machine, clock policy, image, hashes, settings and competing traffic. Update it for your environment before registration. A material change requires its own build identity and evidence.
+Check `$APPLIANCE` and `$CLIENT/execution.json` against the actual machine, clock policy, image, hashes, settings and competing traffic. Update it for your environment before registration. A material change requires its own build identity and evidence.
 
 ### Register the trial
 
@@ -94,7 +102,7 @@ TRIAL="$(cat "$CLIENT/trial")"
     git rev-parse HEAD
     git submodule status
     printf '%s\n' "$REVISION" 'low / concurrency c4 fidelity decode needles quality prefill'
-    sha256sum "$CLIENT"/{trial,judge-image,guide.md,bin/docker} "$APPLIANCE" "$CONFIG" run.py protocol.json
+    sha256sum "$CLIENT"/{trial,judge-image,guide.md,bin/docker,execution.json} "$APPLIANCE" "$CONFIG" run.py protocol.json
   } > "$CLIENT/registration"
 )
 ```
@@ -103,7 +111,7 @@ TRIAL="$(cat "$CLIENT/trial")"
 
 In the **server shell**, run the asset check, render and serve commands in [RUN.md](RUN.md#local-configuration) with the new config. Wait for the endpoint. Leave the process in the foreground. Skip the synthetic exercise entirely for this pair.
 
-In the **client shell**, use the following once. The original client had a 7,100-second wall limit. A clean environment prevents inheritance of credentials, proxy routes and Python settings. All timed requests go directly to the loopback service.
+In the **client shell**, use the following once. The client has a 7,100-second wall limit. A clean environment prevents inheritance of credentials, proxy routes and Python settings. All timed requests go directly to the loopback service.
 
 ```sh
 cd "$SUITE"
@@ -111,7 +119,7 @@ test -s "$OUTPUT/candidate/endpoint"
 test ! -e "$OUTPUT/candidate/finish"
 test -d "$OUTPUT/candidate/http"
 test -z "$(ls -A "$OUTPUT/candidate/http")"
-test "$(git rev-parse HEAD)" = 7795f1059db6fe66ace5d42981002f9770a76063
+test "$(git rev-parse HEAD)" = f15d5a4014d90225519d55a57a62e8652780f015
 test "$(git -C "$RELEASE" rev-parse HEAD)" = "$REVISION"
 test "$(/usr/bin/docker image inspect --format '{{.Id}}' "$TAG")" = "$JUDGE_IMAGE"
 test ! -e "$RESULTS"
@@ -120,7 +128,7 @@ env -i HOME="$CLIENT" PATH="$CLIENT/bin:/usr/bin:/bin" TMPDIR="$CLIENT/tmp" \
   DOCKER_CONFIG="$CLIENT/config" DOCKER_HOST=unix:///var/run/docker.sock \
   JUDGE_IMAGE="$JUDGE_IMAGE" PYTHONNOUSERSITE=1 PYTHONDONTWRITEBYTECODE=1 \
   GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null NO_PROXY='*' \
-  timeout --kill-after=12s 7100s python3 -B run.py --base-url "$(cat "$OUTPUT/candidate/endpoint")" \
+  timeout --kill-after=12s 7100s python3 -B run.py --protocol 6 --execution "$CLIENT/execution.json" --base-url "$(cat "$OUTPUT/candidate/endpoint")" \
   --model Inkling-2-Mini --metadata "$APPLIANCE" --effort low \
   --lanes concurrency c4 fidelity decode needles quality prefill \
   --comparison-id sparkmodelbench-v1 --trial "$TRIAL" --out "$RESULTS" \
@@ -153,11 +161,19 @@ def digest(path):
     return sha256(path.read_bytes()).hexdigest()
 r = read(root / "result.json")
 c = read(root / "capabilities.json")
+g = read(root / "generation.json")
+assert r["execution"] == read(client / "execution.json") == g["execution"]
+assert r["protocol"]["version"] == 6 and "telemetry" in r
+assert g["result_sha256"] == digest(root / "result.json") and g["build_revision"] == revision
+assert g["generation"]["model"] == r["model"] and g["generation"]["plan"] == r["protocol"]["generation"]
+sys.path.insert(0, str(client / "suite"))
+from leaderboard import protocol6
+protocol6.validate(g["generation"], protocol6.challenge(r, (root / "result.json").read_bytes()), r["model"])
 p = read(client / "suite/protocol.json")
 model = "Inkling-2-Mini"
 lanes = "concurrency c4 fidelity decode needles quality prefill".split()
 assert r["model"] == model and r["protocol"] == p and r["errors"] == {}
-assert r["suite"] == "7795f1059db6fe66ace5d42981002f9770a76063"
+assert r["suite"] == "f15d5a4014d90225519d55a57a62e8652780f015"
 assert r["upstreams"] == {"rigmark":"946394fa53db83a6865f6e3ae56594e1c299fb2a",
                           "rigmark-quality":"818ce2781b8e2dd060f77154655abf9dcea4441f"}
 assert r["effort"] == "low" and r["portable"] is False
@@ -169,7 +185,7 @@ assert c["build_revision"] == r["appliance"]["build_revision"] == revision
 assert c["result_sha256"] == digest(root / "result.json") and c["profile"] == model
 assert set(c["checks"]) == {"text","chat","tools","reasoning"} and all(c["checks"].values())
 names = {"CARD.md","result.json","rigmark.json","concurrency.json","fidelity.json",
-         "needles.json","capabilities.json"}
+         "needles.json","capabilities.json","generation.json"}
 names.update(f"c4-{i}.json" for i in range(p["c4"]["repetitions"] + 1))
 names.update(f"prefill-{d}.json" for d in p["prefill_depths"])
 assert len(p["quality_tasks"]) == 12 and list(r["lanes"]["quality"]) == p["quality_tasks"]
@@ -183,7 +199,7 @@ for task, summary in r["lanes"]["quality"].items():
     assert summary["passed"] == q["artefact_passed"] and summary["finished"] == q["conversation_finished"]
     assert summary["tokens"] == sum(e["usage"]["completion_tokens"] for e in q["events"])
 lines = (root / "SHA256SUMS").read_text().splitlines()
-assert len(lines) == len(names) == 28
+assert len(lines) == len(names) == 29
 assert set(lines) == {digest(root / f) + "  " + f for f in names}
 assert {str(f.relative_to(root)) for f in root.rglob("*") if f.is_file()} == names | {"SHA256SUMS"}
 assert not (client / "guard-failed").exists() and (candidate / "endpoint").is_file()
@@ -197,48 +213,61 @@ PY
 
 In the **server shell**, wait for the process to exit normally and print its digest. Run [replay and check](RUN.md#independent-check) with the same config, service inputs and `--prove-four`. The serial arm must report zero reuse and match every output ID and detailed finish record. Keep both arm digests and the original client bundle. The external run has its own `SHA256SUMS` in place of the rehearsal's synthetic report.
 
-See the [measurement record](REVIEW.md) for the v2 identities. Keep actual endpoint addresses, client workspaces and raw results outside this repository. Follow [current submission rules](https://github.com/Enntity/sparkmodelbench/blob/main/SUBMISSIONS.md) when preparing a new benchmark submission.
+See the [build record](REVIEW.md) for the v3 identities. Keep actual endpoint addresses, client workspaces and raw results outside this repository. Follow [current submission rules](https://github.com/Enntity/sparkmodelbench/blob/main/SUBMISSIONS.md) when preparing a new benchmark submission.
 
 ## Appliance settings
 
 <details>
-<summary>Metadata for the measured configuration</summary>
+<summary>Appliance and execution templates</summary>
 
 ```json
 {
-  "build_revision": "656d561baf323ad3fa81e054e68e21ae187f4c70",
-  "c4_settings": "trial salt, enable_thinking false, ignore_eos true, omitted effort defaults to zero",
-  "competing_traffic": "none",
-  "concurrency_settings": "low effort, comparison-id nonces",
-  "context_limit": 1048576,
-  "context_qualification": "Configured 1048576. Support limited to 262144 pending separate evidence.",
-  "default_reasoning_effort": 0,
-  "drafter": "DFlash2 with bounded local history, up to eight rows per owner, sixteen shared",
-  "export": "1e008f6201380d678ff1e9f1223cab0caf599366381e0fdfdc9b86f93eac89c7",
-  "global_prefill": "static-far BF16 4096..12288, isolated synthetic startup",
-  "gpu_clock_policy": "unknown",
-  "hardware": "1x NVIDIA DGX Spark GB10, 128 GB unified",
-  "highseed_sha256": "5069728f068c24047b763fd9550d8d4a08526464af77298a7878b39e411cd581",
-  "image_reference": "lmsysorg/sglang@sha256:ee7b5f2e97a68a122f172f26bbb6bc76f7f3e505999f302059364fd4d44eefaf",
-  "kv_cache_dtype": "BF16",
-  "model": "thinkingmachines/Inkling-2-Mini",
-  "model_revision": "b85c3cfa615fc413cc9af3379f491b963f3b586a",
-  "policy": "fixed8",
-  "prefix_cache": "one explicitly salted text prefix at original cuts, 3 GiB retained tensors, per-process, pressure fallback, no logits, answers or sampling state",
-  "profile": "sector16",
-  "projected_prompt": "BF16 prompt draft KV, explicit same-salt complete cuts, no generated state",
-  "prompt_scoring": "native full-head prefill logits, log probability generation capped at one token",
-  "quantisation": "native checkpoint",
-  "reasoning": "explicit low 0.2, zero does not forbid reasoning",
-  "scheduler": "4 slots, serial prefill, 12288 maximum, individual greedy SWA cuts",
-  "service_sha256": "4a65da98e9a4d4b3ab0b106ce735080abb7dbf78df0ee07da300ba76ae383c32",
-  "serving_engine": "Projected Far (SGLang), loopback streaming relay, isolated quality judge",
-  "serving_image": "sha256:562da78087e2b2cdd20e57c8129f716f312e404481d5f961564d5b9bbe3f93ec",
-  "stack_revision": "88cb5ab174a088b7869509d0d1c8bb40b5ec35f1",
-  "target_backing": "growing global KV in 65536-row increments",
-  "topology": "single GB10, TP1/EP1",
-  "verification": "greedy, no expert trimming, Joined sparse projections, Highseed vocabulary screening",
-  "vision": "disabled"
+  "appliance": {
+    "build_revision": "CHECKOUT_REVISION",
+    "c4_settings": "trial salt, enable_thinking false, ignore_eos true, omitted effort defaults to zero",
+    "competing_traffic": "none",
+    "concurrency_settings": "low effort, comparison-id nonces",
+    "context_limit": 1048576,
+    "context_qualification": "Configured 1048576. Support limited to 262144 pending separate evidence.",
+    "default_reasoning_effort": 0,
+    "drafter": "DFlash2 with bounded local history, 16 draft positions solo with request-local vocabulary, 8 in groups, up to 16 target rows shared",
+    "export": "0698723f306f59c03c4bf31bd92bba69fc04b393fcac8d91920558e7a549fe05",
+    "global_prefill": "static-far BF16 1024..12288, row-local controller at 1024+, isolated synthetic startup",
+    "gpu_clock_policy": "unknown",
+    "hardware": "1x NVIDIA DGX Spark GB10, 128 GB unified",
+    "highseed_sha256": "5069728f068c24047b763fd9550d8d4a08526464af77298a7878b39e411cd581",
+    "image_reference": "lmsysorg/sglang@sha256:ee7b5f2e97a68a122f172f26bbb6bc76f7f3e505999f302059364fd4d44eefaf",
+    "kv_cache_dtype": "BF16",
+    "model": "thinkingmachines/Inkling-2-Mini",
+    "model_revision": "b85c3cfa615fc413cc9af3379f491b963f3b586a",
+    "policy": "fixed16, synthetic q01 singleton controller with active-prefix expert masks",
+    "prefix_cache": "one explicitly salted text prefix at original cuts, 3 GiB retained tensors, per-process, pressure fallback, no logits, answers or sampling state",
+    "profile": "sector16",
+    "projected_prompt": "BF16 prompt draft KV, explicit same-salt complete cuts, no generated state",
+    "prompt_scoring": "native full-head prefill logits, dense BF16 target projection for output logprobs, at most five alternatives",
+    "quantisation": "native checkpoint",
+    "reasoning": "explicit low 0.2, zero does not forbid reasoning",
+    "scheduler": "8 slots, min-free-slots-delay 1, serial prefill, 12288 maximum, individual greedy SWA cuts",
+    "service_sha256": "356f9c373e5918007e0797ae037f2f4ea250bf3d246869127d8f767feaa6348f",
+    "serving_engine": "Projected Far v3 (SGLang), loopback streaming relay, isolated quality judge",
+    "serving_image": "sha256:562da78087e2b2cdd20e57c8129f716f312e404481d5f961564d5b9bbe3f93ec",
+    "stack_revision": "88cb5ab174a088b7869509d0d1c8bb40b5ec35f1",
+    "target_backing": "growing global KV in 65536-row increments",
+    "topology": "single GB10, TP1/EP1",
+    "verification": "greedy, no expert trimming, Joined sparse projections, Highseed vocabulary screening",
+    "vision": "disabled"
+  },
+  "execution": {
+    "activation_pruning": "None. No magnitude threshold.",
+    "attention": "Original causal global and sliding attention, BF16 static distant-context prefill for eligible 1024..12288-row chunks. No key dropping.",
+    "batching": "Up to eight active clients (--min-free-slots-delay 1) with serial prefill in chunks of at most 12288 rows, 16 shared verification positions, one 3 GiB explicit-salt prefix with pressure bypass.",
+    "draft_verification": "Diffbot DFlash2 via cfkydev/Inkling-2-Mini-DGX-Spark 88cb5ab174a088b7869509d0d1c8bb40b5ec35f1, MXFP8 draft path, 49152-entry shortlist. Up to 15 guesses (solo, request-local vocabulary) or 7 (shared). Synthetic q01 singleton selection. Target verifies greedy prefixes.",
+    "experts": "Native router selects 8 of 128 experts per MoE token, no trimming (fixed count). Joined gate/up and down projections skip blocks with all-zero input.",
+    "kv": "BF16 target KV. Bounded local draft history. Optional explicitly salted same-process text prefix stores BF16 draft projections at complete target cuts. No answer or logit reuse.",
+    "lm_head": "Highseed AffQ4 bound screen, BF16 weights and FP32 reductions for survivors. Prompt likelihood uses the full target head. Draft vocabulary shortlisting is separate.",
+    "prefill_vs_decode": "Native full-head prompt logprobs. Row-local prefill controller at 1024+ rows. Greedy speculative decode. For output logprobs project dense BF16 target rows from final hidden states, apply native softcap, require argmax agreement with ordinary target path.",
+    "weights": "Thinking Machines Lab Inkling-2-Mini b85c3cfa615fc413cc9af3379f491b963f3b586a. NVFP4/MXFP8 native checkpoint, repacked expert projections. Two-scale NVFP4 activation selection. No weight pruning."
+  }
 }
 ```
 

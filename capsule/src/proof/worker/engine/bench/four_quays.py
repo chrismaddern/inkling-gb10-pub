@@ -16,7 +16,7 @@ PAGE = 128
 FULL = 1081344
 LOCAL = (0, 2, 4)
 RING = 16384
-BANKS = 8  # including the scheduler's dummy slot zero
+BANKS = 9  # including the scheduler's dummy slot zero
 ROWS = PAGE + BANKS * RING
 POOL = "mem_cache/memory_pool.py"
 WORKER = "speculative/dflash_worker_v2.py"
@@ -26,9 +26,9 @@ PINS = {
     WORKER: "99bfa181ecc7ff206953ac996740c187fcf7a68326fdaed3c7367ef7a7b27a6f",
     FA: "9555d619d07d920e9aff54dca6bc46e61b060ba05c9016263fbf68db4fd47017",
 }
-INSTALLED = "Quays: four slots installed"
+INSTALLED = "Quays: eight slots installed"
 READY = "Quays: draft windows checked"
-POOLS = "Quays: BF16 rows 131200 1081472 131200 1081472 131200"
+POOLS = "Quays: BF16 rows 147584 1081472 147584 1081472 147584"
 GRAPH = "Quays: captured "
 ALLOCATING = ContextVar("draft_only", default=False)
 
@@ -61,13 +61,13 @@ def window(layer):
 
 def admission(log):
     if any(log.count(s + "\n") != 1 for s in (INSTALLED, READY, POOLS)) or any(
-        f"{GRAPH}{b} {i}\n" not in log for b in (1, 2, 4) for i in LOCAL
+        f"{GRAPH}{b} {i}\n" not in log for b in (1, 2, 4, 8) for i in LOCAL
     ):
         raise ValueError("missing four-slot captures or allocations")
 
 
 def policy_width():
-    return {'fixed4': 4, 'fixed8': 8}[os.environ['INKLING_CONTINUOUS_POLICY']]
+    return {'fixed4': 4, 'fixed16': 16}[os.environ['INKLING_CONTINUOUS_POLICY']]
 
 
 class Banks:
@@ -80,15 +80,15 @@ class Banks:
             + t.arange(FULL // PAGE, device=device)[None, :] % (RING // PAGE)
         ).int()
         # Stage unambiguous dummy locations before the first live replay.
-        self.dummy = t.arange(4 * self.width, device=device, dtype=t.int64) + PAGE
+        self.dummy = t.arange(8 * self.width, device=device, dtype=t.int64) + PAGE
         self.scratch = self.dummy.clone()
-        self.active = self.tables[:1].expand(4, -1).clone()
+        self.active = self.tables[:1].expand(8, -1).clone()
         self.seen = set()
 
     def write(self, owners, positions, lens=None):
         n = owners.numel()
         if (
-            n not in (1, 2, 3, 4)
+            not 1 <= n <= 8
             or positions.numel() > 12288
             or positions.dtype != self.t.int64
         ):
@@ -105,15 +105,19 @@ class Banks:
         )
         return positions.flatten() % RING + offsets
 
+    def locations(self,n):
+        from bench import mixed
+        return self.scratch[:16] if n==1 else mixed.gather(self.scratch[:n*16],n)
+
     def stage(self, owners, positions):
         n = owners.numel()
         loc = self.write(owners, positions)
         self.scratch[: n * self.width].copy_(loc)
         self.active[:n].copy_(self.tables.index_select(0, owners.reshape(-1)))
-        if n < 4:
+        if n < 8:
             k = n * self.width
             self.scratch[k:].copy_(self.dummy[k:])
-            self.active[n:].copy_(self.tables[:1].expand(4 - n, -1))
+            self.active[n:].copy_(self.tables[:1].expand(8 - n, -1))
         return loc
 
     def read(self, layer, pages, shape, window_size, kwargs):
@@ -121,7 +125,7 @@ class Banks:
         if (
             not window(layer)
             or window_size != (2047, 2047)
-            or n not in (1, 2, 3, 4)
+            or not 1 <= n <= 8
             or not 0 < cols <= FULL // PAGE
             or tuple(shape) != (ROWS // PAGE, PAGE, 8, 128)
             or "max_seqlen_k" in kwargs
@@ -164,7 +168,7 @@ def allocate(worker, t):
     p = runner.token_to_kv_pool
     if (
         not getattr(p, "_quays", False)
-        or not 4 <= runner.req_to_token_pool.size < BANKS
+        or not 8 <= runner.req_to_token_pool.size < BANKS
     ):
         raise ValueError("unexpected private pool or owner range")
     rows = [ROWS if i in LOCAL else FULL + PAGE for i in range(5)]
@@ -191,6 +195,14 @@ def allocate(worker, t):
     )
     print(POOLS, flush=True)
     worker._quays = Banks(t, worker.device)
+    from bench.split16 import Bounds
+    from bench import mixed
+    mixed.bind(worker.draft_model)
+    bounds = Bounds(t,worker.device)
+    for layer in layers:
+        if hasattr(layer,'_split16'):
+            raise ValueError('duplicate partition')
+        layer._split16 = bounds
     for i in LOCAL:
         layers[i]._quays = worker._quays
     print(READY, flush=True)
@@ -384,7 +396,7 @@ def attention(src):
     src = once(
         src,
         a,
-        """                        KVWriteLoc(layer._quays.scratch[:k.shape[0]],physical=True)
+        """                        KVWriteLoc(layer._quays.locations(forward_batch.batch_size),physical=True)
                         if hasattr(layer,'_quays') else
 """
         + a,
@@ -400,11 +412,17 @@ def attention(src):
         """                if hasattr(layer,'_quays'):
                     if (ver!=4 or causal or use_cascade_attn or return_lse or use_local_attn
                         or not forward_batch.forward_mode.is_target_verify() or not save_kv_cache
-                        or self.use_sliding_window_kv_pool or q.shape[0]!=layer._quays.width*page_table.shape[0]):
+                        or self.use_sliding_window_kv_pool or q.shape[0]!=(16 if page_table.shape[0]==1 else 8*page_table.shape[0])):
                         raise ValueError('unexpected local draft invocation')
                     page_table=layer._quays.read(layer,page_table,key_cache.shape,window_size,kwargs)
 """
-        + a,
+        + a.replace("                result =", """                if hasattr(layer,'_split16'):
+                    if (ver!=4 or causal or use_cascade_attn or return_lse or use_local_attn
+                            or not forward_batch.forward_mode.is_target_verify() or not save_kv_cache):
+                        raise ValueError('unsupported split16 draft read')
+                    page_table,cache_seqlens,cu_seqlens_q,cu_seqlens_k,max_seqlen_q = layer._split16.read(
+                        layer.layer_id,q,page_table,cache_seqlens)
+                result ="""),
     )
 
 
@@ -423,8 +441,8 @@ def changes(root):
 def inject(script):
     a = "PYTHONPATH=/opt/inkling-bench python3 -m bench.braid_rows install && "
     if (
-        "MAX_RUNNING_REQUESTS=4\n" not in script
-        or sum(script.count("INKLING_CONTINUOUS_POLICY=" + key + " ") for key in ("fixed4","fixed8")) != 1
+        "MAX_RUNNING_REQUESTS=8\n" not in script
+        or sum(script.count("INKLING_CONTINUOUS_POLICY=" + key + " ") for key in ("fixed4","fixed16")) != 1
         or "--disable-radix-cache" not in script
     ):
         raise ValueError("requires isolated four-slot build")
@@ -440,7 +458,7 @@ if __name__ == "__main__":
 
     if (
         sys.argv[1:] != ["install"]
-        or os.getenv("INKLING_CONTINUOUS_POLICY") not in ("fixed4", "fixed8")
+        or os.getenv("INKLING_CONTINUOUS_POLICY") not in ("fixed4", "fixed16")
     ):
         raise SystemExit("private four-slot only")
     for path, src in changes(ROOT).items():

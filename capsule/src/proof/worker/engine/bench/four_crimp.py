@@ -27,8 +27,8 @@ def verify(source):
 
 
 def arm(policy, slots):
-    if (policy, slots) != ("fixed8", 4) or type(slots) is not int:
-        raise ValueError("only the four-slot fixed8 arm")
+    if (policy, slots) != ("fixed16", 8) or type(slots) is not int:
+        raise ValueError("only the four-slot fixed16 arm")
 
 
 def render(recipe, policy, slots):
@@ -60,7 +60,7 @@ def environment(info, source):
     if sum(c.count("bench.occupancy_install install && " + INSTALL) for c in info["Config"]["Cmd"]) != 1:
         raise ValueError("missing physical capture installer")
     for flag in (*FLAGS, "INKLING_CONTINUOUS_POLICY"):
-        expected = "fixed8" if flag == "INKLING_CONTINUOUS_POLICY" else "1"
+        expected = "fixed16" if flag == "INKLING_CONTINUOUS_POLICY" else "1"
         if [s for s in env if s.startswith(flag + "=")] != [f"{flag}={expected}"]:
             raise ValueError("unexpected worker flag " + flag)
     if sum(part.count(INSTALL) for part in info["Config"]["Cmd"]) != 1:
@@ -77,8 +77,8 @@ def admission(log, policy, slots):
     sizes, _ = base.graph(log, "target verify", slots)
     scales(log)
     drafts, _ = base.graph(log,"draft verify",slots)
-    large = drafts & {3,4}
-    if (sizes != {1,2,3,4} or log.count(occ.READY+' '+MODE+'\n')!=1
+    large = drafts & set(range(3,9))
+    if (sizes != set(range(1,9)) or log.count(occ.READY+' '+MODE+'\n')!=1
             or log.count(occ.PANEL)!=len(occ.SHAPES)
             or any(log.count(f"{occ.PANEL} {n} {w}\n")!=1 for n,w in occ.SHAPES)
             or log.count(occ.dist.ROUTE)!=len(large)

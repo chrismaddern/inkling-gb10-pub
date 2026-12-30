@@ -4,7 +4,7 @@ from contextvars import ContextVar
 
 FULL = True
 CAP = 12288
-LABEL = ('4 slots, explicit salted causal snapshot, serial prefill, ' +
+LABEL = ('8 slots, explicit salted causal snapshot, serial prefill, ' +
          ('12288 at all occupancies' if FULL else '12288 idle, 1024 with one, 512 with several'))
 MARK = 'INVARIANT_PREFILL_V1 ' + LABEL
 current = ContextVar('scheduled_reqs')
@@ -17,7 +17,7 @@ def bound(active):
 
 def limits(chunk, maximum, decoding, page):
     global _offer
-    if (page != 128 or type(decoding) is not int or not 0 <= decoding <= 4 or
+    if (page != 128 or type(decoding) is not int or not 0 <= decoding <= 8 or
             any(type(i) is not int or i <= 0 for i in (chunk,maximum))):
         raise ValueError('unexpected scheduler geometry')
     # An unsuccessful poll can be superseded before any EXTEND.
@@ -55,7 +55,7 @@ def validate(items,calls,rows):
         if not isinstance(item,list) or len(item)!=8 or any(type(x) is not int for x in item):
             raise ValueError('bad prefill event')
         active,chunk,maximum,size,index,total,start,graph = item
-        if (not 0<=active<=4 or not 0<size<=min(chunk,maximum,bound(active),total-start)
+        if (not 0<=active<=8 or not 0<size<=min(chunk,maximum,bound(active),total-start)
                 or not 0<total<=1048576 or graph not in (0,1)
                 or (index not in seen and index!=len(seen))
                 or seen.get(index,(total,0))!=(total,start)

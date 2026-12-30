@@ -14,7 +14,7 @@ import os
 
 MARK = 'INKLING_CONTINUOUS '
 DRAIN = 'INKLING_DRAIN '
-POLICIES = ('target', 'fixed4', 'fixed8', 'compact8', 'adaptive')
+POLICIES = ('target', 'fixed4', 'fixed16', 'compact8', 'adaptive')
 COMPACT = ('compact8', 'adaptive')
 MAX_SLOTS = 8
 
@@ -30,7 +30,7 @@ def width(policy, n):
         # Keep a common, even physical stride for Inkling short convolution.
         # Twelve target rows shared across the batch; at least one guess each.
         return max(2, min(8, 2 * (6 // n)))
-    return {'target': 1, 'fixed4': 4, 'fixed8': 8, 'compact8': 8}[policy]
+    return {'target': 1, 'fixed4': 4, 'fixed16': (16 if n==1 else 8), 'compact8': 8}[policy]
 
 
 def _report(count, **event):
@@ -41,9 +41,11 @@ def _report(count, **event):
 class Counts:
     def __init__(self, policy):
         self.policy = policy
+        self.single = [0]*16
         self.pending = deque()
-        self.nonuniform = self.triples = 0
+        self.nonuniform = self.unequal_eight = self.triples = 0
         self.calls = Counter()
+        self.dense = Counter()
         self.retired = Counter()
         self.useful = Counter()
         self.accepted = Counter()
@@ -68,7 +70,7 @@ class Counts:
                          useful=self.useful[n], all_active=self.all_progress[n],
                          useful_accepts=self.accepted[n])
                     for n, count in sorted(self.retired.items())]
-        print(DRAIN + json.dumps(dict(policy=self.policy, steps=steps, progress=progress, unequal=self.nonuniform, triples=self.triples,
+        print(DRAIN + json.dumps(dict(policy=self.policy, dense=dict(self.dense), steps=steps, progress=progress, singleton=self.single, unequal=self.nonuniform, unequal_eight=self.unequal_eight, triples=self.triples,
                                       prefill_rows=self.prefill_rows, full_offers=self.offers), separators=(',', ':')), flush=True)
         self.__init__(self.policy)
 
@@ -91,7 +93,13 @@ class Counts:
                 raise ValueError('unexpected physical target or KV geometry')
             caps = occ.dist.lengths(batch.ragged_verify_layout,n,rows)
             self.nonuniform += int(n==4 and len(set(caps))>1)
+            self.unequal_eight += int(n==8 and len(set(caps))>1)
             self.triples += int(n==3 and len(set(caps))>1)
+            if n==1:
+                from bench import solo_rows
+                logical=solo_rows.confirm(rows)
+                caps=(logical,)
+                self.single[logical-1]+=1
             self.pending.append(caps)
         if phase == 'prefill':
             self.offers.append(full.sample(n, rows, graph, self.owners))
@@ -161,7 +169,7 @@ def scheduled(run):
             if indices is not None and (indices.device.type != 'cpu' or indices.tolist() != ordered):
                 raise ValueError('host KV row order differs from scheduled requests')
             if (n > MAX_SLOTS or len({r.rid for r in reqs}) != n
-                    or len(slots) != n or any(type(s) is not int or not 1 <= s < 8 for s in ordered)):
+                    or len(slots) != n or any(type(s) is not int or not 1 <= s < 9 for s in ordered)):
                 raise ValueError('missing or aliased request slots at launch')
         ctx = full.current.set(reqs)
         token = _launch.set(n)

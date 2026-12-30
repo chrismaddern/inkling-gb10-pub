@@ -9,17 +9,17 @@ import sys
 
 
 # Authenticate this program separately before execution. All source inputs bind to INPUTS.
-INPUTS = 'e4306d1dd22174c8903c71c9d8057270e17c05ffe6677e0e6f12913d0638a819'
-VERSION = 'source-capsule-v2'
+INPUTS = '4baa18e5d7414b2b9f039af33340046280e56a960ff3827b17615ad693273b2f'
+VERSION = 'source-capsule-v3'
 ROOTS = {
-    'proof/worker/engine':'7d6fcf7873f9d7981ed594e6ec4ae39366f4c461b729c61d3b9c8fb8c29aa352',
-    'service/candidate':'1e008f6201380d678ff1e9f1223cab0caf599366381e0fdfdc9b86f93eac89c7',
-    'service/cold':'0ea8482dd25f50c68a1f2f741239ee744a97f062aae4cd471c5579035c2c3715',
-    'proof':'570737275884767868950ef594ee915a15b2ba3992df73f85bae931096c37d2e',
-    'service':'4a65da98e9a4d4b3ab0b106ce735080abb7dbf78df0ee07da300ba76ae383c32',
+    'proof/worker/engine':'29dd314f00fdbee46a92f7898b67f216a70710101ac2fe0f2dca651eb1b9a1dc',
+    'service/candidate':'0698723f306f59c03c4bf31bd92bba69fc04b393fcac8d91920558e7a549fe05',
+    'service/cold':'3eb4ef3324226970072b2ba9dd7b078885abb3583dda4c102172b1e8cf97523a',
+    'proof':'5800b73258b1e72562c9a30887ca4610d37921f6f095e7a7db51ecd059bad8de',
+    'service':'356f9c373e5918007e0797ae037f2f4ea250bf3d246869127d8f767feaa6348f',
 }
 DRIVERS = {
-    'proof/verify.py':'e5997adcc240360c0ff5f559300911e696a3a5c238a594f8c306e003b6bff246',
+    'proof/verify.py':'6c8af582016772b4b2bdad2bfb3bf96e85c66b99129250a7e28883e82d30ef75',
     'service/run.py':'0f7cd9fb4bd4b94b59020e07bbd62194212e751fd36805d9aab296bd09def441',
 }
 
@@ -101,16 +101,59 @@ def verify_layout(files):
     return out
 
 
+def selector(source, coefficients):
+    """Build the exact in-memory NumPy archive from six numeric calibration arrays."""
+    from base64 import b85encode
+    from io import BytesIO
+    import math
+    from struct import pack
+    from binascii import crc32
+    shape = {'net.0.weight': (96,60), 'net.0.bias': (96,),
+             'net.2.weight': (48,96), 'net.2.bias': (48,),
+             'net.4.weight': (15,48), 'net.4.bias': (15,)}
+    values = json.loads(coefficients)
+    require(values.keys()==shape.keys() and encode(values)==coefficients)
+    archive = BytesIO()
+    directory = BytesIO()
+    for name, dims in shape.items():
+        row = values[name]
+        require(type(row) is list and len(row)==math.prod(dims)
+                and all(type(x) is float and math.isfinite(x) for x in row))
+        header = "{'descr': '<f4', 'fortran_order': False, 'shape': "+repr(dims)+", }"
+        payload = (b'\x93NUMPY\x01\x00v\x00'+header.ljust(117).encode()+b'\n'
+                   +pack('<%df'%len(row), *row))
+        # Write NumPy's uncompressed ZIP64 local headers and ZIP directory
+        # directly. The zipfile module varies its small-member headers by release.
+        key = (name+'.npy').encode('ascii')
+        n, crc, pos = len(payload), crc32(payload), archive.tell()
+        archive.write(pack('<4s5H3I2H',b'PK\x03\x04',45,0,0,0,33,crc,
+                           0xffffffff,0xffffffff,len(key),20))
+        archive.write(key+pack('<HHQQ',1,16,n,n)+payload)
+        directory.write(pack('<4s6H3I5H2I',b'PK\x01\x02',0x032d,45,0,0,0,33,crc,n,n,
+                             len(key),0,0,0,0,0o600<<16,pos)+key)
+    offset = archive.tell()
+    archive.write(directory.getvalue())
+    archive.write(pack('<4s4H2IH',b'PK\x05\x06',0,0,len(shape),len(shape),
+                       directory.tell(),offset,0))
+    data = archive.getvalue()
+    require(sha(data)=='92c62ab4e6e7fa01a5aaea4756e11c111d7d222494a5f9b3bb5afce93c96375d')
+    require(source.count(b'MODEL = None')==1)
+    return source.replace(b'MODEL = None',b'MODEL = '+repr(b85encode(data)).encode())
+
+
 def materialize(src):
     require(sha(listing(src))==INPUTS)
     plan = json.loads(src['layout.json'])
     require(encode(plan)==src['layout.json'] and set(plan)=={'version','outputs','review','origins'}
             and plan['version']==VERSION)
     targets = plan['outputs']
-    require(set(targets.values())==src.keys()-{'layout.json'}==plan['review'].keys())
+    require(set(targets.values())|{'selector.json'}==src.keys()-{'layout.json'}==plan['review'].keys())
     for path,row in plan['review'].items():
         require(row['bytes']==len(src[path]) and row['sha256']==sha(src[path])
                 and row['review']=='pending')
+    src = dict(src)
+    key = 'src/proof/worker/engine/bench/single.py'
+    src[key] = selector(src[key],src['selector.json'])
     return verify_layout({path:src[rel] for path,rel in targets.items()})
 
 
@@ -181,10 +224,10 @@ def compare(root,ext):
     require(c.pin(pins)==c.INPUTS and len(pins)==small['runtime_files'])
     script,kernels = c.command(mounted,ext/'stack/serve_1x.sh',ext/'independent_small.py')
     writes,final = c.patches({k:c.read(ext/'sglang'/k,h) for k,h in pins.items()})
-    require(sha(script)==small['command'] and len(script)==9821)
+    require(sha(script)==small['command'] and len(script)==9848)
     require({k:sha(v) for k,v in kernels.items()}==small['kernel_sources'])
-    require(c.pin(writes)==small['patches'] and len(writes)==22 and
-            sha(listing(final))==small['aggregate_final'] and len(final)==18)
+    require(c.pin(writes)==small['patches'] and len(writes)==23 and
+            sha(listing(final))==small['aggregate_final'] and len(final)==19)
     require(not any(k.split('.')[0] in c.NO_GPU for k in sys.modules))
     require(read_tree(root)==disk)
     return dict(shared_worker_modules=len(original)-5,expanded_modules=5,

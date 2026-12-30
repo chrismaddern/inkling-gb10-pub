@@ -27,14 +27,14 @@ def once(s, a, b, count=1):
 
 
 def runner(s):
-    # Keep original capacity, including the largest eight-slot strided buffers.
+    # Keep original capacity, including the largest sixteen-slot strided buffers.
     s = once(s, "        self.capture_num_tokens: Optional[list[int]] = (",
              """        if self.ragged_verify_mode:
-            if (self.captured_req_width != 8 or self.max_bs != 4 or
-                    list(self.capture_bs) not in ([1,2,4], [1,2,3,4]) or
+            if (self.captured_req_width != 16 or self.max_bs != 8 or
+                    list(self.capture_bs)!=sorted(set(self.capture_bs)) or not {1,2,4,8} <= set(self.capture_bs) <= set(range(1,9)) or
                     self.compile_bs or self.logits_graph_variants != (None,)):
                 raise ValueError('unexpected target graph recipe')
-            self.capture_bs = [1,2,3,4]
+            self.capture_bs = list(range(1,9))
         self.capture_num_tokens: Optional[list[int]] = (""")
     s = once(s, "        return num_tokens if self.ragged_verify_mode else bs",
              "        return occupancy.key(bs, num_tokens) if self.ragged_verify_mode else bs")
@@ -49,7 +49,7 @@ def runner(s):
         tag = occupancy.key(bs,num_tokens)
         if tag not in self._captured_ragged_layouts:
             self._captured_ragged_layouts[tag] = RaggedVerifyLayout.from_verify_lens(
-                verify_lens_cpu=([6,5,5] if bs==3 else [num_tokens//bs]*bs), device=self.device, grid=[num_tokens])
+                verify_lens_cpu=[num_tokens//bs+int(i<num_tokens%bs) for i in range(bs)], device=self.device, grid=[num_tokens])
         layout = self._captured_ragged_layouts[tag]
         occupancy.validate(layout,bs,num_tokens)
         return layout
@@ -68,7 +68,7 @@ def runner(s):
         if (occupancy.validate(ragged_layout,bs,tokens) != graph_size_key or
                 occupancy.validate(cap_layout,bs,tokens) != graph_size_key):
             raise ValueError('wrong physical replay shape')
-        if bs in (3,4):
+        if 3 <= bs <= 8:
             # Same number of real owners, no graph padding. Native copy order.
             cap_layout.verify_lens.copy_(ragged_layout.verify_lens)
             cap_layout.qo_indptr_device.copy_(ragged_layout.qo_indptr_device)
@@ -97,6 +97,11 @@ def runner(s):
     s = once(s,"                    out = forward(\n                        forward_batch.input_ids,",
              """                    fn = occupancy.apply if self.ragged_verify_mode else None
                     dispatch = functools.partial(fn,forward) if fn is not None else forward
+                    if self.model_runner.is_draft_worker:
+                        from bench import mixed
+                        if fn is not None or self.captured_req_width!=16:
+                            raise ValueError('unexpected draft capture path')
+                        dispatch = functools.partial(mixed.dispatch,self.model_runner.model,forward)
                     out = dispatch(
                         forward_batch.input_ids,""")
     i = s.index("            raw_num_token = graph_size_key = ragged_layout.graph_num_tokens")
@@ -122,12 +127,12 @@ def worker(s):
             or s.count("cap_lens=None if layout is None else layout.verify_lens.to(torch.int32),")!=1):
         raise ValueError("missing native acceptance or retirement cap")
     a = "        self.candidate_out = torch.empty(\n"
-    s = once(s,a,"        self.compact_three = torch.empty((3,), dtype=torch.int32, device=device)\n        self.compact_lens = torch.empty((4,), dtype=torch.int32, device=device)\n        self.occupancy_long = torch.empty((), dtype=torch.bool, device=device)\n"+a)
+    s = once(s,a,"        self.compact_three = torch.empty((3,), dtype=torch.int32, device=device)\n        self.compact_lens = torch.empty((4,), dtype=torch.int32, device=device)\n        self.eight_plan = torch.empty((4,8), dtype=torch.int32, device=device)\n        self.occupancy_long = torch.empty((), dtype=torch.bool, device=device)\n"+a)
     a = "        self.q_out[:bs].copy_(q_rows)\n"
     s = once(s,a,a+"""        if bs <= 2:
             from bench import four_occupancy
             four_occupancy.propose(torch,self,candidate_ids,scores,tokens)
-        elif bs in (3,4):
+        elif 3 <= bs <= 8:
             from bench import compact_rows
             compact_rows.assign(torch,self,candidate_ids,scores,tokens)
 """)
@@ -143,6 +148,52 @@ def worker(s):
             raise ValueError("native target did not use a captured, bounded verification")
         verify.commit(
 """)
+
+
+def limit_worker(s):
+    # Transform the pinned native source *after* the existing occupancy patches.
+    s=once(s,'self.occupancy_long = torch.empty((), dtype=torch.bool, device=device)',
+             'self.occupancy_long = torch.empty((), dtype=torch.bool, device=device)\n        self.singleton_width = torch.empty((), dtype=torch.int32, device=device)\n        from bench import single\n        single.params(torch,self.singleton_width.device)')
+    s=once(s,'        if run_compact:\n            target_out = self._run_compact_verify(',
+           """        from bench import solo_rows
+        if bs==1:
+            if self._info_dumper.enabled or self._verify_executor is None:
+                raise ValueError('unsupported secondary acceptance path')
+            logical_limit = self._draft_sampler.singleton_width.reshape(1).clone()
+        else:
+            logical_limit = layout.verify_lens
+        if run_compact:
+            target_out = self._run_compact_verify(""")
+    s=once(s,'cutoff_verify_lens=None if layout is None else layout.verify_lens,','cutoff_verify_lens=logical_limit,')
+    s=once(s,'        verify.commit(\n','        solo_rows.complete()\n        verify.commit(\n')
+    s=once(s,'block_accept_lens=(\n                None if cap_trim_lens is None else commit_lens + cap_trim_lens',
+           'block_accept_lens=commit_lens if bs==1 else (\n                None if cap_trim_lens is None else commit_lens + cap_trim_lens')
+    # Native compact mode creates an acceptance estimator even when the width
+    # decision bypasses it. Do not train its counters on masked proposals.
+    s=once(s,"""                cap_trim_lens=cap_trim_lens,
+                layout=layout if run_compact else None,""","""                cap_trim_lens=None if bs==1 else cap_trim_lens,
+                logical_limit=logical_limit,""")
+    s=once(s,"""        layout: Optional[RaggedVerifyLayout],
+    ) -> None:
+        gamma = int(self.block_size) - 1
+        num_graded_drafts = (
+            torch.full_like(correct_len, gamma)
+            if layout is None
+            else torch.clamp(layout.verify_lens - 1, max=gamma)
+        )""","""        logical_limit: torch.Tensor,
+    ) -> None:
+        gamma = int(self.block_size) - 1
+        num_graded_drafts = torch.clamp(logical_limit - 1, max=gamma)""")
+    return once(s,'cap_lens=None if layout is None else layout.verify_lens.to(torch.int32),',
+                'cap_lens=logical_limit.to(torch.int32),')
+
+
+_native_worker = worker
+def worker(s):
+    s = limit_worker(_native_worker(s))
+    return once(s,"        candidate_ids, scores = _selector_lattice(self.draft_model, hs, block_ids[:, 0])",
+        """        from bench import mixed
+        candidate_ids, scores = mixed.lattice(_selector_lattice,self.draft_model,hs,block_ids[:,0])""")
 
 
 def conv(s):
@@ -161,14 +212,36 @@ def conv(s):
 """+s[j:]
 
 
+def lexical(s):
+    s = once(s, "        single.params(torch,self.singleton_width.device)",
+        """        single.params(torch,self.singleton_width.device)
+        from bench import recent
+        recent.bind(torch,self.singleton_width.device)""")
+    s = once(s, "            batch_output.next_draft_input = self._make_next_draft_input_prefill(",
+        """            from bench import recent
+            recent._state.prefill(batch,next_token_ids)
+            batch_output.next_draft_input = self._make_next_draft_input_prefill(""")
+    s = once(s, "            local_rows = self._quays.stage(batch.req_pool_indices,positions)",
+        """            local_rows = self._quays.stage(batch.req_pool_indices,positions)
+            from bench import recent
+            recent._state.stage(batch)""")
+    s = once(s, "    candidate_ids = candidate_ids.view(bs, num_pred, -1)",
+        """    from bench import recent
+    candidate_ids, unary_logits = recent._state.merge(draft_model,pred_hidden,candidate_ids,unary_logits)
+    candidate_ids = candidate_ids.view(bs, num_pred, -1)""")
+    return once(s,"        solo_rows.complete()", """        solo_rows.complete()
+        recent._state.commit(batch,out_tokens,commit_lens)""")
+
+
 def changes(root):
+    from bench import score_input
     result = {}
     for name, pin in PINS.items():
         path = root/name
         raw = path.read_bytes()
         if path.is_symlink() or sha256(raw).hexdigest()!=pin:
             raise ValueError("wrong image source "+name)
-        fn = {RUNNER:runner,WORKER:worker,SCONV:conv}.get(name)
+        fn = {RUNNER:runner,WORKER:lambda s:lexical(worker(s)),SCONV:conv,'speculative/dspark_components/dspark_verify.py':score_input.executor}.get(name)
         if fn is not None:
             result[path] = fn(raw.decode())
             compile(result[path],name,"exec")
@@ -179,7 +252,7 @@ if __name__=="__main__":
     from bench import four_occupancy as policy
     from bench.trace import ROOT
     mode = os.environ[policy.ENV]
-    if (os.environ["INKLING_CONTINUOUS_POLICY"]!="fixed8" or mode not in policy.FLAGS
+    if (os.environ["INKLING_CONTINUOUS_POLICY"]!="fixed16" or mode not in policy.FLAGS
             or os.environ["SGLANG_RAGGED_VERIFY_MODE"]!="compact"):
         raise ValueError("disposable compact worker only")
     for path, text in changes(ROOT).items():

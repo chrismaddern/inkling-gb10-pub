@@ -5,12 +5,12 @@ from functools import lru_cache
 import os
 
 # Capture largest first. Duplicate M is intentional: slot counts and strides differ.
-SHAPES = ((4, 4), (2, 8), (3, 5), (2, 4), (1, 8), (1, 4))
+SHAPES = ((8, 2), (7, 2), (6, 2), (5, 3), (4, 4), (2, 8), (3, 5), (1, 16), (2, 4), (1, 8), (1, 4))
 FLAGS = (dist.ARM,)
 ENV = "INKLING_FOUR_OCCUPANCY"
 READY = "Occupancy installed"
 PANEL = "Occupancy grouped"
-DRAFT = "Occupancy draft decision"
+DRAFT = "Occupancy draft decision with q01 split16 singleton prefix"
 PRICE = {4: 38.199947568853375, 8: 48.08739134059974, 16: 62.317673710483774}
 _active = ContextVar("exact_physical_graph", default=None)
 
@@ -18,22 +18,22 @@ _active = ContextVar("exact_physical_graph", default=None)
 def physical(bs, label):
     if (bs, label) not in SHAPES:
         raise ValueError("unexpected graph label")
-    return 16 if bs == 3 else bs * label
+    return 16 if bs >= 3 else bs * label
 
 
 def key(bs, tokens):
-    if type(bs) != int or type(tokens) != int or not 1 <= bs <= 4:
+    if type(bs) != int or type(tokens) != int or not 1 <= bs <= 8:
         raise ValueError("invalid graph dimensions")
     w = tokens // bs
     if physical(bs, w) != tokens:
         raise ValueError("invalid graph geometry")
-    # Key within the original 32-row reservation. Never use this as a row count.
-    return (bs-1)*8+w
+    # Key within the native 128-row reservation. Never use this as a row count.
+    return (bs-1)*16+w
 
 
 def slots(tag):
-    bs = (tag-1)//8+1
-    if key(bs, physical(bs,tag-(bs-1)*8)) != tag:
+    bs = (tag-1)//16+1
+    if key(bs, physical(bs,tag-(bs-1)*16)) != tag:
         raise ValueError("invalid occupancy graph")
     return bs
 
@@ -47,8 +47,8 @@ def validate(layout, bs, tokens):
 
 
 def row_count(batch):
-    if batch.spec_info.draft_token_num != 8:
-        raise ValueError("expected eight rows reserved")
+    if batch.spec_info.draft_token_num != 16:
+        raise ValueError("expected sixteen rows reserved")
     bs, tokens = batch.batch_size, batch.input_ids.numel()
     validate(batch.ragged_verify_layout, bs, tokens)
     return tokens
@@ -95,9 +95,16 @@ def record(pair, k, capture, warm, captured):
 def propose(t, sampler, ids, scores, tokens):
     """Only the actually walked parents and conditional probabilities are read."""
     n, s, k = ids.shape
-    if (n not in (1,2) or s!=7 or k!=16 or scores.shape!=(n,s,k,k)
-            or tokens.shape!=(n,s) or sampler.block_size!=8):
+    if (n not in (1,2) or s!=15 or k!=16 or scores.shape!=(n,s,k,k)
+            or tokens.shape!=(n,s) or sampler.block_size!=16):
         raise ValueError("unexpected selector")
+    if n==1:
+        from bench import single
+        sampler.singleton_width.copy_(single.choose(t,sampler,ids,scores,tokens))
+        if t.cuda.is_current_stream_capturing():
+            print(DRAFT, n, flush=True)
+        return
+    ids,scores,tokens=ids[:,:7],scores[:,:7],tokens[:,:7]
     path = (ids==tokens[:,:,None]).int().argmax(-1)
     parent = t.cat((t.zeros_like(path[:,:1]),path[:,:-1]),1)
     walk = scores.gather(2,parent[:,:,None,None].expand(n,7,1,k)).squeeze(2)
@@ -122,18 +129,21 @@ def layout(cls, bs, width, device):
 
 def plan(cls, worker, bs, device, draft_graph):
     mode = os.environ[ENV]
-    if (worker.block_size!=8 or not draft_graph or worker._verify_planner is None
+    if (worker.block_size!=16 or not draft_graph or worker._verify_planner is None
             or worker.selector is None or worker._selector_sample is not None
-            or worker._is_domino or mode not in FLAGS or bs not in (1,2,3,4)):
+            or worker._is_domino or mode not in FLAGS or not 1 <= bs <= 8):
         raise ValueError("expected the pinned captured draft and compact planner")
-    if bs in (3,4):
+    if bs >= 3:
         sampler=worker._draft_sampler
-        widths=sampler.compact_three if bs==3 else sampler.compact_lens
+        widths=sampler.compact_three if bs==3 else sampler.compact_lens if bs==4 else sampler.eight_plan[bs-5,:bs]
         values=tuple(widths.tolist())
         if len(values)!=bs:
             raise ValueError('wrong live request count')
         return dist.packed(cls,values,device)
     # The optional readback and
     # every compact gather/scatter are inside measured client time.
+    if bs==1:
+        from bench import solo_rows
+        return layout(cls,1,solo_rows.dispatch(worker._draft_sampler),device)
     wide = bs <= 2 and (mode=="tails" or bool(worker._draft_sampler.occupancy_long.item()))
     return layout(cls, bs, 8 if wide else 4, device)

@@ -5,7 +5,7 @@ from bench import device, four_owner as fo, paired, paired_window as win, quiet,
 from bench.pair_trial import save, load, Memory
 from bench.qualify_queue import IDLE_CHECK
 IMAGE='sha256:562da78087e2b2cdd20e57c8129f716f312e404481d5f961564d5b9bbe3f93ec'
-PROFILES={'cold':('cold',1),'pair':('fixed8',2),'four':('fixed4',4),'eight':('fixed8',4)}
+PROFILES={'cold':('cold',1),'pair':('fixed16',2),'four':('fixed4',4),'eight':('fixed16',4)}
 TARGET='b85c3cfa615fc413cc9af3379f491b963f3b586a'
 from bench import joined_head as operator, four_head as control
 from research.four_joined_gate import runtime as jg, graphs
@@ -14,7 +14,7 @@ BURST='85ac8190a37594c04f60d4d26723a5cddac5cd820540d7e7892ecdbcc518ce8c'
 COLD='9a61b4b711415cd956f8769ea3c94c17db6924f1433d27093fd7ad8cdadb61b3'
 if jg.SELECTED!='b6dd6024e20fd756b251759b810d8730b4d9044061c5d1867f77df7cfdf292db' or fo.CONTEXT!=1048576:
     raise ValueError('expected 1M hinted Joined')
-PROFILES['sector16']=('fixed8',4)
+PROFILES['sector16']=('fixed16',8)
 
 
 
@@ -78,6 +78,8 @@ def service(a,script,ref):
         from bench import ranked_far
         ranked_far.admission(log)
         pools=active().admission(log,policy,slots)
+        from bench import ranked_cuts
+        ranked_cuts.verify(log,pools)
         save(out/'joined.reserve.json',reservation(pools,log,system()))
         return health.probe()
     try:
@@ -142,7 +144,7 @@ def reservation(pools,startup,mem):
 def certify(folder,pools,log,memory):
     start=(folder/'service.startup.log').read_text()
     a=load(folder/'joined.reserve.json')
-    if (log.count(jg.MARK)!=9
+    if (log.count(jg.MARK)!=len(graphs.SHAPES)+3
             or memory['kib']['MemAvailable']<12<<20
             or a!=reservation(pools,start,a['system'])
             or a['initial']['granularity']!=pools['global_kv']['granularity']

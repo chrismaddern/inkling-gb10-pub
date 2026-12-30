@@ -82,7 +82,7 @@ def project(lp,x,head,bias,out):
 def install():
     from bench.trace import ROOT
     from bench.four_head import FLAGS
-    if any(os.getenv(k)!=v for k,v in FLAGS.items()) or os.getenv('INKLING_CONTINUOUS_POLICY')!='fixed8':
+    if any(os.getenv(k)!=v for k,v in FLAGS.items()) or os.getenv('INKLING_CONTINUOUS_POLICY')!='fixed16':
         raise ValueError('missing head or policy pin')
     path = ROOT/'models/inkling2.py'
     if (sha256(path.read_bytes()).hexdigest()!=stock.PIN or

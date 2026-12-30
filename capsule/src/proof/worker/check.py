@@ -14,13 +14,13 @@ import sys
 from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parent
-PAYLOAD = '7d6fcf7873f9d7981ed594e6ec4ae39366f4c461b729c61d3b9c8fb8c29aa352'
+PAYLOAD = '29dd314f00fdbee46a92f7898b67f216a70710101ac2fe0f2dca651eb1b9a1dc'
 RECIPE = 'a08f976917249ebd4fdefd4be79af62f2cdeffe271226d4a7eba9d3ced336d10'
 INDEPENDENT = '12c0834a320e3d6f9f00df28da3cb7f83c891011d9378364365fcf76183981aa'
-COMMAND = 'c3cdce273247c5c7c6ed05fbbb3faeda7059be08d5eada2208df240df1d73f55'
+COMMAND = '71f3fdce9627e2905f58938c7d435462626262d73f448330551c57f11adc95bb'
 LIBRARY = '5069728f068c24047b763fd9550d8d4a08526464af77298a7878b39e411cd581'
-PATCHES = '6c75e28c2e5b4d3f05cc53e717646c63a67fa17c868d4b795608308514f7f008'
-INPUTS = '998883a0905c5c6785a4955269b941b2f606aaad82b6ee777583c77a092d536f'
+PATCHES = '694c86978aa81c0dd85d456b922d29d81f400c6ded2043f9432ee59f5c7c8789'
+INPUTS = '9ded0653f39f699f12d81ccdeba7c112f5fbd395127c9a27da1f45d872f486de'
 KERNELS = dict(
     joined='b6dd6024e20fd756b251759b810d8730b4d9044061c5d1867f77df7cfdf292db',
     crimp='e6b8e59da2d55e03949dcbb0292917251273ac1f01040f30927b6eda48b409c1',
@@ -72,7 +72,7 @@ def payload(root):
     private(base)
     ledger = read(base/'SHA256SUMS',PAYLOAD).decode()
     files = {line[66:]:line[:64] for line in ledger.splitlines()}
-    require(len(files)==61 and pin(files)==PAYLOAD)
+    require(len(files)==68 and pin(files)==PAYLOAD)
     allow = set(files) | {'SHA256SUMS'}
     dirs = {p.as_posix() for k in files for p in Path(k).parents}
     stack = [base]
@@ -141,6 +141,12 @@ def inputs():
                 continue  # preimage at this stage is Quays output
             key = normpath('srt/'+rel)
             require(key.startswith(('srt/','kernels/')) and values.setdefault(key,h)==h)
+    from research.controller_pass import window
+    for k,h in window.PINS.items():
+        require(values.setdefault(k,h)==h)
+    # The image input and the post-sitecustomize runtime model have distinct pins.
+    source='5e480f3db1809ea0fa2dada1a00e2124234fdf58bc898dc44aed41991279678d'
+    require(values.setdefault('srt/models/dflash.py',source)==source)
     return values
 
 
@@ -159,7 +165,7 @@ def command(files,recipe,source):
     args = SimpleNamespace(profile='sector16',cold_export=core.COLD,source=source)
     script = ranked_far.inject(install.inject(effort.render(core.render(args,raw,four_witness))))
     order = re.findall(r'python3 (?:-B )?-m ([.\w]+)',script)
-    require(order==[*INSTALL,'sglang.launch_server'] and len(script.encode())==9821
+    require(order==[*INSTALL,'sglang.launch_server'] and len(script.encode())==9848
             and digest(script.encode())==COMMAND)
     return script.encode(),kernels
 
@@ -227,7 +233,7 @@ def patches(original):
     apply('02',ranked_far.changes(ttft_biasflow,root))
     apply('03',braid_rows.changes(root/'kernels/ops/attention'))
     apply('04',four_quays.changes(srt))
-    apply('05',continuous.changes(srt,'fixed8'))
+    apply('05',continuous.changes(srt,'fixed16'))
     apply('06',occ.changes(srt))
     apply('07',{srt/MOE:joined_panel.instrument((srt/MOE).read_text())})
     text = head.patch((srt/MODEL).read_text())
@@ -235,8 +241,14 @@ def patches(original):
     require(text.count(old)==2)
     apply('08',{srt/MODEL:text.replace(old,'from research.wide import runtime as head_screen')})
     apply('09',demand.changes(srt,'four'))
+    from research.controller_pass import runtime as controller
+    for k,h in controller.w.PINS.items():
+        if k!='srt/'+MODEL:
+            require(digest(store[k])==h)
+    transformed = controller.transform(install.patch((srt/MODEL).read_bytes()))
+    require(digest(transformed.encode())==controller.POST)
     apply('10',{srt/live.WORKER:live.patch((srt/live.WORKER).read_bytes()),
-                srt/MODEL:install.patch((srt/MODEL).read_bytes())})
+                srt/MODEL:transformed})
     changed = {k:v for k,v in store.items() if original.get(k)!=v}
     return edits,changed
 
@@ -267,7 +279,7 @@ def main():
                     for k in (ttft_biasflow.CANDIDATE,ttft_biasflow.SCOPE_PATH)))
     data = {k:read(args.sglang/k,v) for k,v in pins.items()}
     edits,changed = patches(data)
-    require(pin(edits)==PATCHES and len(edits)==22 and len(changed)==18)
+    require(pin(edits)==PATCHES and len(edits)==23 and len(changed)==19)
     require(not any(k.split('.')[0] in NO_GPU for k in sys.modules))
     print(json.dumps(dict(cpu_sources_verified=True,hardware_verified=False,publication=False,
                           script_bytes=len(script),script_sha256=digest(script),payload=PAYLOAD,

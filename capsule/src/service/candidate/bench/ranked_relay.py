@@ -110,12 +110,15 @@ def classify(path,raw):
         else:
             permitted={'model','temperature','max_tokens','stream','stream_options','ignore_eos'}
             permitted.update({'messages','seed','top_p','chat_template_kwargs','reasoning_effort',
-                              'tools','tool_choice','response_format'} if path==CHAT else
+                              'tools','tool_choice','response_format','logprobs','top_logprobs'} if path==CHAT else
                              {'prompt','add_special_tokens','cache_salt','echo','logprobs','prompt_logprobs'})
             need(body.keys()<=permitted and body.get('temperature')==0
                  and type(body.get('max_tokens')) is int
                  and 0<body['max_tokens']<=(1 if nll else 16384))
             if path==CHAT:
+                lp=body.get('logprobs',False)
+                k=body.get('top_logprobs',0)
+                need(type(lp) is bool and type(k) is int and 0<=k<=5 and (lp or not k))
                 need(type(body.get('messages')) is list and body['messages'])
             else:
                 need(isinstance(body.get('prompt'),(str,list)) and body['prompt'])

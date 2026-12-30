@@ -19,12 +19,12 @@ def measure(start,pre,post,final,counts,snapshot):
             if e['status']=='hit':
                 hits+=1
                 continue
-        if 4096<=n<=12288:
+        if 1024<=n<=12288:
             need(captured==0)
             expected.append(n)
     need(actual==[n for n in expected for _ in range(8)] and len(offers)==counts['single_prefills'])
     # A second key is not a free win. It must be counted in the real elapsed time.
-    return dict(eligible_chunks=len(expected),rows=sum(expected),global_calls=len(actual),
+    return dict(short_calls=sum(n<4096 for n in actual),eligible_chunks=len(expected),rows=sum(expected),global_calls=len(actual),
                 skipped_snapshot_chunks=hits,startup_builds=before,
                 measured_builds=builds-counts_by_time[1],all_builds=builds)
 

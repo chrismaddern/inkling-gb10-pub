@@ -130,14 +130,19 @@ def instrument(text):
                 '            from bench.joined_panel import target_only\n'
                 '            return target_only(self.experts, x, weights, ids, combine)\n'
                 '        if total_tokens is not None:\n')
+    text = once(text, '        weights, ids = self.gate(x)\n',
+                '        if forward_batch is not None and forward_batch.forward_mode.is_target_verify():\n'
+                '            from bench import solo_rows, four_occupancy\n'
+                '            x = solo_rows.mask(torch,x,four_occupancy.shape(x.shape[0]))\n'
+                '        weights, ids = self.gate(x)\n')
     compile(text, '<narrow-experts>', 'exec')
     return text
 
 
 def install(root=ROOT):
     if (os.getenv(FLAG) != "1" or os.getenv("INKLING_FULL_K512") != "1"
-            or not scales.active() or os.getenv("INKLING_CONTINUOUS_POLICY") != "fixed8"):
-        raise ValueError("requires isolated four-owner fixed8")
+            or not scales.active() or os.getenv("INKLING_CONTINUOUS_POLICY") != "fixed16"):
+        raise ValueError("requires isolated four-owner fixed16")
     path = root / "models/inkling_common/inkling2_moe.py"
     candidate = instrument(path.read_text())
     sector_down.install()

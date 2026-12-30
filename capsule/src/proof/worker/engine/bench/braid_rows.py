@@ -13,21 +13,24 @@ def offsets(s,once):
         b = ((packed >= tl.load(Offsets + 1)).to(tl.int32)
              + (packed >= tl.load(Offsets + 2)).to(tl.int32)
              + (packed >= tl.load(Offsets + 3)).to(tl.int32))
+        for edge in tl.static_range(4, OWNERS):
+            b = b + (packed >= tl.load(Offsets + edge)).to(tl.int32)
     else:
         b = packed // PACK''')
-    s=once(s,'    PACK: tl.constexpr,','    USE_OFFSETS: tl.constexpr,\n    PACK: tl.constexpr,')
+    s=once(s,'    PACK: tl.constexpr,','    OWNERS: tl.constexpr,\n    USE_OFFSETS: tl.constexpr,\n    PACK: tl.constexpr,')
     s=once(s,'    seqlen = tl.load(SeqLens + b) - (PACK - 1) + packed % PACK',
         '''    if USE_OFFSETS:
         seqlen = tl.load(SeqLens + b) - tl.load(Offsets + b + 1) + packed + 1
     else:
         seqlen = tl.load(SeqLens + b) - (PACK - 1) + packed % PACK''')
     s=once(s,'    pack = qlen\n','''    from bench import compact_rows
+    owners = batch
     offsets = compact_rows.prefix(batch, qlen, q.device)
     pack = qlen
 ''')
     s=once(s,'        seqused_k,\n        rel_bias,',
            '        seqused_k,\n        offsets if offsets is not None else seqused_k,\n        rel_bias,')
-    s=once(s,'        heads_k,\n        pack,','        heads_k,\n        offsets is not None,\n        pack,')
+    s=once(s,'        heads_k,\n        pack,','        heads_k,\n        owners,\n        offsets is not None,\n        pack,')
     compile(s,'single-query attention','exec')
     return s
 
@@ -55,10 +58,10 @@ def transform(src):
     s = once(
         s,
         "    assert qlen * batch == tokens",
-        """    triple = (batch, tokens, qlen) == (3, 16, 5)
+        """    triple = 3 <= batch <= 8 and tokens == 16 and qlen == 16//batch
     if not triple and qlen * batch != tokens:
         raise ValueError("unrecognized compact query shape")
-    if k_scale is not None or v_scale is not None or (not triple and qlen not in (1, 2, 4, 8)):
+    if k_scale is not None or v_scale is not None or (not triple and qlen not in (1, 2, 4, 8) and (batch,qlen)!=(1,16)):
         raise ValueError("expected equal-width BF16 verification")
     pack = qlen
     if pack > 1:

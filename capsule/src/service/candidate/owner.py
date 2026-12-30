@@ -122,7 +122,8 @@ def coverage(folder,pre,post,policy,n,strict):
     interval=win.interval(pre,post)
     if strict:
         counts=core.active().audit(interval,policy,n)
-        need(counts['peak_progressing_requests']==n==4 and counts['all_owner_steps']>0
+        need(counts['peak_progressing_requests']==n==8 and counts['all_owner_steps']>0
+             and counts['all_eight_steps']>0 and counts['unequal_eight']>0
              and counts['nonuniform_calls']>0 and counts['joint_batches']>=2)
         far=ranked_far.audit(folder,counts,True)
         need(far['eligible_chunks']>0 and far['global_calls']>=8)
@@ -130,6 +131,8 @@ def coverage(folder,pre,post,policy,n,strict):
         with patch.object(core.c,'audit',ordinary_progress.audit):
             counts=core.active().audit(interval,policy,n,require_full=False)
         far=ordinary_far.audit(folder,counts,True)
+    from bench import score_input
+    counts['dense_logprob_calls']=score_input.audit(interval,core.c.DRAIN,counts)
     return counts,far
 
 
@@ -168,13 +171,13 @@ def attest(a):
         summary=warm.audited_cuts(raw,result)
         need(summary['cached_tokens']==sum(map(credit,generated(index))))
         if a.prove_four:
-            need(summary['cached_tokens']>0)
+            need(summary['cached_tokens']>0 and max(r['busy'] for r in generated(index))==8)
         if ID['role']=='projected-far':
             from research.projected_snapshot.live import audit
             more['projected']=audit(folder,summary)
         more.update(snapshot=summary,cut_status=dict(Counter(e['status'] for e in cuts)),counts=counts,
-                    static_far=far,coverage=dict(peak=counts['peak_progressing_requests'],
-                        all_four=counts['all_owner_steps'],joint=counts.get('joint_batches',0),
+                    static_far=far,coverage=dict(overlap=max(r['busy'] for r in generated(index)),peak=counts['peak_progressing_requests'],
+                        all_four=counts['all_owner_steps'],all_eight=counts['all_eight_steps'],joint=counts.get('joint_batches',0),
                         unequal=counts['nonuniform_calls'],eligible=far['eligible_chunks'],
                         far_calls=far['global_calls'],restored=summary['cached_tokens']))
         pools['global_kv']=core.operator.demand.validate(log,'four',retired=True)
@@ -184,6 +187,18 @@ def attest(a):
     need(mem['kib']['MemFree']>=2<<20 and mem['kib']['MemAvailable']>=12<<20 and mem['samples']>=2)
     if not COLD:
         more.update(core.certify(folder,pools,log,mem))
+        from bench import four_quays as banks
+        by=counts['by_owners']
+        real=sum(int(k)*v['calls'] for k,v in by.items())
+        solo=by.get('1',{}).get('calls',0)
+        need(n==8 and pools['swa']==51584 and banks.ROWS==147584)
+        more['capacity']=dict(slots=n,swa=pools['swa'],local_rows=banks.ROWS,full=pools['full'],
+              local_bytes=3*banks.ROWS*4096,window_bytes=40*pools['swa']*4096,
+              margins=more['joined_admission']['margins'],target_rows=counts['target_rows'],
+              useful=counts['useful'],draft_queries_excluding_padding=8*(real+solo),
+              recent_projection_calls=solo,logical_prefixes=counts['singleton_prefixes'])
+        from research.controller_pass import runtime as controller
+        more['controller_window'] = controller.audit(folder,counts)
     return dict(native=parity,identity=ID,source_pin=a.export_pin,config_sha=a.config_sha,
                 reference=a.reference_pin,strict_candidate=a.prove_four,ranked=False,
                 pools=pools,http=http,memory=mem,safety=safety,**more)

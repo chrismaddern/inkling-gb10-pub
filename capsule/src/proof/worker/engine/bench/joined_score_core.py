@@ -18,7 +18,7 @@ from research.four_joined_gate import runtime as jg
 
 
 IMAGE='sha256:562da78087e2b2cdd20e57c8129f716f312e404481d5f961564d5b9bbe3f93ec'
-PROFILES={'cold':('cold',1),'pair':('fixed8',2),'four':('fixed4',4),'eight':('fixed8',4)}
+PROFILES={'cold':('cold',1),'pair':('fixed16',2),'four':('fixed4',4),'eight':('fixed16',4)}
 TARGET='b85c3cfa615fc413cc9af3379f491b963f3b586a'
 
 
@@ -27,7 +27,7 @@ TARGET='b85c3cfa615fc413cc9af3379f491b963f3b586a'
 COLD='9a61b4b711415cd956f8769ea3c94c17db6924f1433d27093fd7ad8cdadb61b3'
 if jg.SELECTED!='b6dd6024e20fd756b251759b810d8730b4d9044061c5d1867f77df7cfdf292db' or fo.CONTEXT!=1048576:
     raise ValueError('expected 1M hinted Joined')
-PROFILES['sector16']=('fixed8',4)
+PROFILES['sector16']=('fixed16',8)
 
 
 

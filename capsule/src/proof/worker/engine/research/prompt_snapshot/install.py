@@ -14,7 +14,7 @@ ANCHOR = 'PYTHONPATH=/opt/inkling-bench python3 -B -m research.page_bank.install
 INSTALL = 'PYTHONPATH=/opt/inkling-bench python3 -B -m research.prompt_snapshot.install && '
 MARK = 'Salted text snapshot installed '
 PROOF = MARK + BASE + ' ' + str(LIMIT)
-LABEL = '4 slots, explicit salted causal snapshot, serial prefill, 12288 at all occupancies'
+LABEL = '8 slots, explicit salted causal snapshot, serial prefill, 12288 at all occupancies'
 
 
 def patch(raw):
@@ -36,7 +36,7 @@ def inject(script):
     require(KEY not in os.environ and KEY not in script and FLAG not in os.environ and FLAG not in script and INSTALL not in script
             and script.count(ANCHOR)==1 and script.count('-e INKLING_JOINED_GATE=1 ')==1
             and '--disable-radix-cache' in script and '--enable-cache-report' in script
-            and 'MAX_RUNNING_REQUESTS=4' in script, 'not a clean full Joined command')
+            and 'MAX_RUNNING_REQUESTS=8' in script, 'not a clean full Joined command')
     return script.replace(ANCHOR,ANCHOR+INSTALL).replace('-e INKLING_JOINED_GATE=1 ',
                                                          '-e INKLING_JOINED_GATE=1 -e '+KEY+'=1 -e '+FLAG+'=1 ')
 
@@ -161,11 +161,12 @@ if __name__=='__main__':
     from bench.trace import ROOT
     from bench import full_prefill as full
     require(full.FULL and full.LABEL==LABEL and os.getenv(FLAG)=='1' and
-            os.getenv('INKLING_CONTINUOUS_POLICY')=='fixed8' and os.getenv('INKLING_JOINED_GATE')=='1'
+            os.getenv('INKLING_CONTINUOUS_POLICY')=='fixed16' and os.getenv('INKLING_JOINED_GATE')=='1'
             and os.getenv('INKLING_HIGHSEED_HEAD')=='1','wrong cache profile')
     require(os.getenv(KEY)=='1','projected switch absent')
     proj.install(ROOT)
     path = ROOT/'models/inkling2.py'
     require(path.is_file() and not path.is_symlink(),'missing target model')
-    path.write_text(patch(path.read_bytes()))
+    from research.controller_pass import runtime
+    path.write_text(runtime.install(patch(path.read_bytes()), ROOT))
     print(PROOF,flush=True)

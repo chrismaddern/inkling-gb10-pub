@@ -7,7 +7,7 @@ from bench import astra_quays, braid_rows, continuous as c, four_quays, paired_w
 
 FULL = c.FULL
 CONTEXT = FULL - 32768
-ARMS = (("cold", 1), ("fixed8", 2), ("fixed4", 4), ("fixed8", 4))
+ARMS = (("cold", 1), ("fixed16", 2), ("fixed4", 4), ("fixed16", 8))
 
 
 def check(policy, slots):
@@ -38,7 +38,7 @@ def graph(log, kind, slots):
         raise ValueError("missing or duplicate graph end")
     sizes, free = matches[0]
     shapes = [int(n) for n in sizes.split(",")]
-    required = {1, 2, 4} if slots == 4 else set(range(1, slots + 1))
+    required = {1, 2, 4, 8} if slots == 8 else set(range(1, slots + 1))
     if not required <= set(shapes) <= set(range(1, slots + 1)) or len(set(shapes)) != len(shapes):
         raise ValueError("incomplete or oversized graph capture")
     return set(shapes), float(free)
@@ -82,16 +82,30 @@ def audit(lines, policy, slots, *, require_full=True):
         raise ValueError("need fixed-width scheduled interval")
     lines = list(lines)
     counts = c.audit(lines, policy=policy, slots=slots)
+    from bench import solo_rows
+    hist=[0]*16
     buckets = {n: Counter() for n in range(1, slots + 1)}
     for line in lines:
         if c.DRAIN not in line:
             continue
         record = json.loads(line.split(c.DRAIN, 1)[1])
+        singleton=[x for x in record['steps'] if x['phase']=='verify' and x['requests']==1]
+        item=record['singleton']
+        solo_rows.check(item,sum(x['calls'] for x in singleton),
+                        sum(x['calls']*x['step_rows'] for x in singleton),
+                        sum(x['calls'] for x in singleton if x['step_rows']==8),
+                        sum(x['useful'] for x in record['progress'] if x['requests']==1))
+        hist=[x+y for x,y in zip(hist,item,strict=True)]
         triples = record['triples']
         if type(triples)!=int or triples!=sum(step['calls'] for step in record['steps']
                                            if step['phase']=='verify' and step['requests']==3):
             raise ValueError('missing three-owner distribution')
         counts['triple_calls']=counts.get('triple_calls',0)+triples
+        wide = record['unequal_eight']
+        if type(wide)!=int or not 0<=wide<=sum(x['calls'] for x in record['steps']
+                                             if x['phase']=='verify' and x['requests']==8):
+            raise ValueError('bad eight-request distribution')
+        counts['unequal_eight']=counts.get('unequal_eight',0)+wide
         unequal = record['unequal']
         if type(unequal)!=int or not 0<=unequal<=sum(step['calls'] for step in record['steps']
                                                     if step['phase']=='verify' and step['requests']==4):
@@ -117,8 +131,10 @@ def audit(lines, policy, slots, *, require_full=True):
                 raise ValueError("inconsistent all-owner progress")
             buckets[n].update(batches=batches, active_rows=active, all_active=all_n,
                               useful=row["useful"], accepted=row["useful_accepts"])
-    if require_full and (not counts["nonuniform_calls"] or not buckets[slots]["all_active"]):
+    if require_full and (not counts["nonuniform_calls"] or not counts["unequal_eight"] or not buckets[4]["all_active"] or not buckets[slots]["all_active"]):
         raise ValueError("no measured batch progressed all requested owners")
     counts["by_owners"] = {str(n): dict(row) for n, row in buckets.items() if row}
-    counts["all_owner_steps"] = buckets[slots]["all_active"]
+    counts['singleton_prefixes']=hist
+    counts["all_owner_steps"] = buckets[4]["all_active"]
+    counts["all_eight_steps"] = buckets[8]["all_active"]
     return counts

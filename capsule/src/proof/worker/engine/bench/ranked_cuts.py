@@ -62,5 +62,5 @@ def install(root):
 
 
 def verify(log,pools):
-    if log.count(MARK+SCHEDULER)!=1 or pools['swa']!=34048:
+    if log.count(MARK+SCHEDULER)!=1 or pools['swa']!=51584:
         raise ValueError('unconfirmed per-request prefill profile')

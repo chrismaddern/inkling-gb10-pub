@@ -11,9 +11,9 @@ import sys
 from types import ModuleType
 
 HERE = Path(__file__).absolute().parent
-VERSION = 'projected-far-sources-v2'
+VERSION = 'projected-far-sources-v3'
 ASSETS = 'f2966b286ccb9aa4daeed8fbc5f38c4536d351c21b57936a9cd18241b37eed2f'
-CHECK = '0be0a325de0cf5b51b17786ecd4e5f8f0fa305063a156f1d15827b5f9c1db4a4'
+CHECK = 'c28d734bec9c4db511601a6b5252b5ba9638d544debee6ddafd8b31af3425f8d'
 PICO = 'stack/overlays/n361-s3b-p/recipe/overlay/inkling_pico12'
 HEADER = '2527a7921a2c4c9860e39c5b61ec2db75325b64213bf203ebc34631edf47d4e6'
 UNIT = 'fbf6f61df2099929bf8a7dba0ef99d6b119bfad851545e0aecf69b1ffa922f0e'
@@ -133,7 +133,7 @@ def rehearse(root,doc,content,ext):
     for name in c.INSTALL:
         import_module(name)
     pins = c.inputs()
-    need(c.pin(pins)==c.INPUTS and len(pins)==39)
+    need(c.pin(pins)==c.INPUTS and len(pins)==46)
     files = doc['external']
     need({k[7:]:v['sha256'] for k,v in files.items() if k.startswith('sglang/')}==pins)
     if ext is None:
@@ -141,12 +141,12 @@ def rehearse(root,doc,content,ext):
     need(ext.is_absolute() and ext.resolve(strict=True)==ext and ext.is_dir()
          and not ext.is_relative_to(root) and not root.is_relative_to(ext))
     sources = {k:verified(ext/k,rec,True) for k,rec in files.items() if rec['source']}
-    need(len(sources)==48)
+    need(len(sources)==55)
     script,kernels = c.command(body,ext/'stack/serve_1x.sh',ext/'independent_small.py')
     from bench import ttft_biasflow
     need(not any(os.path.lexists(ext/'sglang'/n) for n in (ttft_biasflow.CANDIDATE,ttft_biasflow.SCOPE_PATH)))
     writes,changed = c.patches({k:sources['sglang/'+k] for k in pins})
-    need(c.pin(writes)==c.PATCHES and len(writes)==22 and len(changed)==18)
+    need(c.pin(writes)==c.PATCHES and len(writes)==23 and len(changed)==19)
     from research.assurance import harden
     from research.head.tile_screen import PICO as includes
     need(len(includes)==6 and all(digest(sources[PICO+'/'+k])==h for k,h in includes.items()))

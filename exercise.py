@@ -32,11 +32,23 @@ def plan():
                 ignore_eos=True,temperature=0)
     group=[(CHAT,common|dict(max_tokens=96,reasoning_effort='low',
                messages=[dict(role='user',content=q)])) for q in CASES]
+    burst=[
+        'Write a Python routine to merge overlapping closed date ranges.',
+        'Explain how a folded map is printed on both sides.',
+        'Return a list of six book titles and page counts as JSON.',
+        'Describe a simple stop for a model railway passenger service.',
+        'Write a Go function to count Unicode characters in a line.',
+        'Draft a checklist for preparing an outdoor group photograph.',
+        'Give a TypeScript definition for a tree with named vertices.',
+        'Make a small CSV table showing dates and paint colors.',
+    ]
+    wave=[(CHAT,common|dict(max_tokens=128,reasoning_effort='low',
+               messages=[dict(role='user',content=q)])) for q in burst]
     ledger=''.join(f'Sector {i}, trays {i%37}, red {i%7}, blue {i%21}.\n' for i in range(343))
     ledger+="Write a Python function that totals trays and reports inconsistent counts."
     first,rotated=[secrets.token_urlsafe(32) for _ in range(2)]
     need(first!=rotated)
-    return [group]+[[(TEXT,common|dict(max_tokens=32,prompt=ledger,add_special_tokens=False,
+    return [group,wave]+[[(TEXT,common|dict(max_tokens=32,prompt=ledger,add_special_tokens=False,
                                         cache_salt=salt))] for salt in (first,first,rotated)]
 
 
@@ -110,15 +122,15 @@ def run(root):
     results=[]
     digests=[]
     start=time.monotonic()
-    with ThreadPoolExecutor(max_workers=4) as pool:
+    with ThreadPoolExecutor(max_workers=8) as pool:
         for group in plan():
             gate=threading.Barrier(len(group))
             for row,d in pool.map(lambda item:post(endpoint,binding,gate,item),group):
                 results.append(row)
                 digests.append(d)
-    need([r['hit'] for r in results]==[0,0,0,0,0,LONG,0] and len(set(digests[-3:]))==1)
-    need(all(r['prompt']==LONG for r in results[-3:]) and sum(r['count'] for r in results)==480)
-    snapshot=dict(chats=4,serial=3,observed=results,seconds=round(time.monotonic()-start,4))
+    need([r['hit'] for r in results]==[0]*13+[LONG,0] and len(set(digests[-3:]))==1)
+    need(all(r['prompt']==LONG for r in results[-3:]) and sum(r['count'] for r in results)==1504)
+    snapshot=dict(chats=12,serial=3,observed=results,seconds=round(time.monotonic()-start,4))
     with (root/'client.json').open('x') as f:
         json.dump(snapshot,f,sort_keys=True,allow_nan=False)
     with (root/'closing').open('xb') as f:

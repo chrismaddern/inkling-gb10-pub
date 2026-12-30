@@ -4,8 +4,8 @@ from hashlib import sha256
 import json
 
 WORKER='speculative/dflash_worker_v2.py'
-PRIOR='df16b8c454c7413eaba53e56c5730c534ab6e5c71cc01e02d7c120675eb0fc29'
-POST='939200f95dca21c626af961a0d442817b1ab7c027131f549a0a40424ea39b852'
+PRIOR='296313483c921356f73581332c3345b22098085e74d58be69d2adf6113cb6215'
+POST='1a25350586a423fbc4d3661287628231e8ace83759f87a9a709a31c0c09bc309'
 INSTALLED='Verified projected prompt worker '+POST
 EVENT='PROJECTED_PROMPT_V1 '
 LABEL='BF16 prompt draft KV, explicit same-salt complete cuts, no generated state'
@@ -108,7 +108,7 @@ def locations(t,tx,worker,batch,plan,kw):
          and tx.salt and tx.req.cache_salt==tx.salt==tx.req._user_cache_salt
          and not tx.req.output_ids and not tx.req.retracted_stain
          and batch.forward_mode.name=='EXTEND' and len(batch.reqs)==1 and batch.reqs[0] is tx.req
-         and tx.req.kv.req_pool_idx==owner and 1<=owner<8
+         and tx.req.kv.req_pool_idx==owner and 1<=owner<9
          and batch.prefix_lens==[tx.start] and batch.extend_lens==[n]
          and tx.ids==part.ids==tuple(tx.req.origin_input_ids[tx.start:tx.start+n])
          and 0<n<=12288 and tx.start+n<=tx.total==len(tx.req.origin_input_ids)
@@ -142,7 +142,7 @@ def buffers(t,worker,full,local):
              (not compact or a._quays is worker._quays))
         for buf in (pool.k_buffer[i],pool.v_buffer[i]):
             need(buf.device==full.device and buf.dtype==t.bfloat16 and buf.is_contiguous()
-                 and buf.shape==((131200 if compact else 1081472),8,128)
+                 and buf.shape==((147584 if compact else 1081472),8,128)
                  and buf.data_ptr() not in seen)
             seen.add(buf.data_ptr())
             yield buf,local if compact else full

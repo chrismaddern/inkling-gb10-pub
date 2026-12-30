@@ -6,7 +6,7 @@ Projected Far is a serving configuration and source transformation kit for Inkli
 
 * [Thinking Machines Lab](https://huggingface.co/thinkingmachines/Inkling-2-Mini/tree/b85c3cfa615fc413cc9af3379f491b963f3b586a) provides the Inkling-2-Mini checkpoint, configuration, tokenizer and chat template.
 * [cfkydev](https://huggingface.co/cfkydev/Inkling-2-Mini-DGX-Spark/tree/88cb5ab174a088b7869509d0d1c8bb40b5ec35f1) provides the DGX Spark launcher, DFlash2 stack and overlays. The kit transforms the launcher at runtime. Retain the upstream [NOTICE](https://huggingface.co/cfkydev/Inkling-2-Mini-DGX-Spark/raw/88cb5ab174a088b7869509d0d1c8bb40b5ec35f1/NOTICE) and [third-party notices](https://huggingface.co/cfkydev/Inkling-2-Mini-DGX-Spark/raw/88cb5ab174a088b7869509d0d1c8bb40b5ec35f1/THIRD_PARTY_NOTICES.md). These credit Diffbot for DFlash2, overlay contributors, the Pico kernels and NVIDIA CUTLASS.
-* [SGLang](https://github.com/sgl-project/sglang/tree/9724424972f0271cefe6fa3ad7b3df9c6314140d) is the immediate upstream serving engine. The worker transforms the selected SGLang sources in an isolated runtime. Modifications include speculative verification, state layout and retirement, attention dispatch, sparse expert reads, output selection and reporting. The source rehearsal checks 22 ordered edits to 18 files.
+* [SGLang](https://github.com/sgl-project/sglang/tree/9724424972f0271cefe6fa3ad7b3df9c6314140d) is the immediate upstream serving engine. The worker transforms the selected SGLang sources in an isolated runtime. Modifications include speculative verification, state layout and retirement, attention dispatch, sparse expert reads, output selection and reporting. The source rehearsal checks 23 ordered edits to 19 files.
 * [FlashInfer](https://github.com/flashinfer-ai/flashinfer/tree/3c1a0647e2320b35cb9793e0f16b747cad4218c1) supplies IndependentSmall. The worker adapts the implementation for its grouped operations. The [AffQ4 source](https://huggingface.co/cfkydev/Inkling-2-Mini-DGX-Spark/blob/230f2d39c9c81ea7e795517843b8e44dc47f70ed/patches/affq4_sm121.cuh) is a separate input. The local Highseed generator modifies the exclusion test and builds against the Pico includes.
 * [SparkModelBench](https://github.com/Enntity/sparkmodelbench) by Enntity and RigMark and RigMark Quality by Alex Ellis and OpenFaaS Ltd are separate evaluation tools. The benchmark client, prompts, judge, receipts and model weights are excluded from this kit.
 
@@ -18,6 +18,13 @@ Projected Far is a serving configuration and source transformation kit for Inkli
 
 ## Source notices
 
-The companion archive `PROJECTED-FAR-NOTICES.zip` contains the upstream notices and a manifest. Its SHA-256 is `755227f8cfdf9b406ed4e8e32709f5583c1333dc6f62a1362771fb5c6849d447`. The archive carries the project notice as it appeared at the measured revision. Keep these notices and the applicable licenses with any copies you distribute.
+The [v2 notice archive](https://github.com/chrismaddern/inkling-gb10-pub/releases) covers the earlier build. Keep the upstream notices and project modifications with every distributed copy.
 
 The model, image, toolchain and separately retrieved dependencies remain subject to their publishers' terms. This repository includes source transformations, excerpts and CUDA helpers. The operator obtains external inputs from the pinned sources in the [dependency guide](DEPENDENCIES.md).
+
+## Calibration data
+
+The singleton controller uses six project-generated arrays of numerical coefficients
+fit on synthetic development trajectories. The reconstruction script converts
+`capsule/selector.json` to the exact in-memory NumPy archive. No trajectories,
+training prompts, target parameters or draft parameters are included.

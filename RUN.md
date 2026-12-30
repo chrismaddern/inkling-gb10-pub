@@ -45,7 +45,7 @@ Use a new private work area. Keep the config, the service root and the following
   "source": "/srv/inputs/independent_small.py",
   "head": "/srv/inputs/highseed.so",
   "root": "/srv/sessions/fresh",
-  "requests": 7,
+  "requests": 15,
   "seconds": 300
 }
 ```
@@ -61,7 +61,7 @@ python3 -IBS - "$EXT" "$CONFIG" "$OUTPUT" <<'PYTHON'
 from pathlib import Path
 import json, socket, sys
 ext, config, output = map(Path, sys.argv[1:])
-spec = dict(host=socket.gethostname(), root=str(output), requests=7, seconds=300)
+spec = dict(host=socket.gethostname(), root=str(output), requests=15, seconds=300)
 for k, name in [('model','model'),('stack','stack'),('source','independent_small.py'),('head','highseed.so')]:
     spec[k] = str(ext/name)
 with config.open('x') as f:
@@ -88,7 +88,7 @@ umask 077
 python3 -IBS exercise.py "$OUTPUT"
 ```
 
-It sends four concurrent chats with 96 generated IDs each, then three serial text prompts of 6,188 input IDs with 32 generated IDs each. The first and second prompts share a fresh explicit salt. The third rotates the salt. The client requires 480 output IDs in total, hit counts 0 / 6,188 / 0 for the serial requests, identical reply and reasoning digests for those three, normal length stops and complete streams. It writes a finish marker only on success.
+It sends a group of four concurrent chats with 96 generated IDs each, a group of eight concurrent chats with 128 generated IDs each, then three serial text prompts of 6,188 input IDs with 32 generated IDs each. The first and second prompts share a fresh explicit salt. The third rotates the salt. The client requires 1,504 output IDs in total, hit counts 0 / 6,188 / 0 for the serial requests, identical reply and reasoning digests for those three, normal length stops and complete streams. It writes a finish marker only on success.
 
 ## Independent check
 
@@ -101,4 +101,4 @@ python3 -IBS "$OUT/service/run.py" check --seal "$SEAL" --config "$CONFIG" \
   --prove-four --reference-pin "$CANDIDATE" --cold-pin "$COLD"
 ```
 
-The `--prove-four` check requires real simultaneous progress, unequal allocation, joint batches, actual specialized global attention and a credited restoration. It checks native IDs, detailed stops, request identities and zero independent reuse. A rejection or missing receipt is a failed attempt. Allow controlled shutdown, check for a clean device and examine local evidence before a new attempt. For the seven-request rehearsal, the two arm digests exclude the synthetic client report. Record its independent digest with `sha256sum "$OUTPUT/client.json"`. Preserve failures. A failed attempt may leave compiler scratch in the output directory. Start each retry with a fresh output and config. Keep HTTP archives, endpoints, request state, logs and compiler scratch out of Git.
+This version of the `--prove-four` check requires simultaneous progress and unequal allocation at both four and eight active requests. It also requires joint batches, specialized global attention and a credited restoration. It checks native IDs, detailed stops, request identities and zero independent reuse. A rejection or missing receipt is a failed attempt. Allow controlled shutdown, check for a clean device and examine local evidence before a new attempt. For the 15-request rehearsal, the two arm digests exclude the synthetic client report. Record its independent digest with `sha256sum "$OUTPUT/client.json"`. Preserve failures. A failed attempt may leave compiler scratch in the output directory. Start each retry with a fresh output and config. Keep HTTP archives, endpoints, request state, logs and compiler scratch out of Git.

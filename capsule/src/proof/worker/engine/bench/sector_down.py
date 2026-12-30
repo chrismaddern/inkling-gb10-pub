@@ -8,7 +8,7 @@ import re
 import subprocess
 
 FLAG='INKLING_ZERO_DOWN'
-SOURCE='faeb7ce02c0d3a700a28308e1b1ef167729ac75b4855149e33a24f3a1659efec'
+SOURCE='491076f71b0a383dbc369c3e06873e284df5ed87b2ef8e88068cbb900b877bcb'
 CODE=Path(__file__).with_name('sector.cu')
 DIR=Path('/tmp/inkling-zero-down')
 LIB=DIR/'sector.so'
@@ -16,7 +16,7 @@ PIN=DIR/'digest'
 from bench import four_occupancy as occ
 MARK='FourSector checked '
 BYTES=128*2304*576
-WIDTHS=(4,8,16)
+WIDTHS=(4,8,16,32)
 REQUIRED=('INKLING_FULL_K512','INKLING_CRIMP_SCALES','INKLING_GB10_NARROW_PANEL','INKLING_HIGHSEED_HEAD','INKLING_ASSURANCE')
 _bank={}
 _seen={}
@@ -83,6 +83,11 @@ def operator(torch):
         attr=(ct.c_int*4)()
         if op(1,attr,Args(),0) or list(attr)!=[62,0,25600,3]:
             raise ValueError('unexpected kernel footprint')
+        extra=(ct.c_int*4)()
+        if (op(2,extra,Args(),0) or not (0<extra[0]<=128 and extra[1]==0
+                and extra[2]==25600 and 1<=extra[3]<=4)):
+            raise ValueError('invalid M32 footprint')
+        print('M32 down attributes',*extra,flush=True)
         print(MARK+'loaded '+binary,*attr,flush=True)
         _op=op
     return _op
@@ -140,7 +145,7 @@ def down(torch,tokens,a,sa,b,packed,ptr,alpha,out,launch):
     bank=lookup(torch,b,packed,capture)
     mask=torch.empty((128,144),device=b.device,dtype=torch.int32)
     inputs=Args(*(t.data_ptr() for t in (a,bank,sa,packed,alpha,out,ptr,mask)))
-    if op(1,None,inputs,torch.cuda.current_stream().cuda_stream):
+    if op(2 if tokens==32 else 1,None,inputs,torch.cuda.current_stream().cuda_stream):
         raise RuntimeError('zero sector launch failed')
 
     def baseline():
@@ -168,7 +173,7 @@ def check(log):
         raise ValueError(error)
     warm = {}
     for line in lines[2:]:
-        m = re.fullmatch(r'capture ([1-8]) (2|3|4|5|8|16) (4|8|16) (\d+) 44 20 (\d+)',line)
+        m = re.fullmatch(r'capture ([1-8]) (2|3|4|5|8|16) (4|8|16|32) (\d+) 44 20 (\d+)',line)
         if not m:
             raise ValueError(error)
         n,label,rows,reps,total = map(int,m.groups())
@@ -179,7 +184,7 @@ def check(log):
         warm[pair] = reps
     if set(warm)!=set(occ.SHAPES):
         raise ValueError(error)
-    return dict(source=SOURCE,packed='e6b8e59da2d55e03949dcbb0292917251273ac1f01040f30927b6eda48b409c1', library=built[1], bytes=20*BYTES,
+    return dict(source=SOURCE,packed='12396a5ec2cd247c30664f64646fe9abb992f8f2489a7f1db4d3d620ab512bc8', library=built[1], bytes=20*BYTES,
                 warm={f'{n}x{occ.physical(n,w)}': warm[n,w] for n,w in occ.SHAPES})
 
 

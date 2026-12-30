@@ -1,7 +1,7 @@
 """Four real owner counts on six sector graph keys. Safe at host import."""
 import re
 
-SHAPES={(8,2):16,(7,2):16,(6,2):16,(5,3):16,(4,4):16,(2,8):16,(3,5):16,(2,4):8,(1,16):16,(1,8):8,(1,4):4}
+SHAPES={(8,4):32,(7,4):32,(6,2):16,(5,3):16,(4,4):16,(2,8):16,(3,5):16,(2,4):8,(1,16):16,(1,8):8,(1,4):4}
 KEYS={f'{n}x{m}' for (n,w),m in SHAPES.items()}
 MARK='JoinedGate checked '
 BYTES=20*128*2304*1152
@@ -22,17 +22,17 @@ def verify(gate,down,source):
 
 def proof(log,down,source):
     lines=[line.split(MARK,1)[1].strip() for line in log.splitlines() if MARK in line]
-    if len(lines)!=len(SHAPES)+3 or log.count(MARK)!=len(SHAPES)+3 or lines[0]!='built '+source:
+    if len(lines)!=len(SHAPES)+4 or log.count(MARK)!=len(SHAPES)+4 or lines[0]!='built '+source:
         raise ValueError('incomplete installer proof')
     tiles=set()
     warm={}
     captured={}
     setup=set()
     for line in lines[1:]:
-        if line in (f'built tile {k} {source}' for k in (8,16)):
+        if line in (f'built tile {k} {source}' for k in (8,16,32)):
             tiles.add(int(line.split()[2]))
             continue
-        entry=re.fullmatch(r'capture ([1-8]) (2|3|4|5|8|16) (4|8|16) (\d+) (\d+) 20 (\d+) (\d+)',line)
+        entry=re.fullmatch(r'capture ([1-8]) (2|3|4|5|8|16) (4|8|16|32) (\d+) (\d+) 20 (\d+) (\d+)',line)
         if not entry:
             raise ValueError('unrecognized gate evidence')
         n,w,m,count,hits,size,us=map(int,entry.groups())
@@ -42,7 +42,7 @@ def proof(log,down,source):
         warm[key]=count
         captured[key]=hits
         setup.add(us)
-    if tiles!={8,16} or len(setup)!=1:
+    if tiles!={8,16,32} or len(setup)!=1:
         raise ValueError('repeated packing or missing tile')
     gate=dict(source=source,bytes=BYTES,setup_us=setup.pop(),warm=warm,captured=captured)
     verify(gate,down,source)

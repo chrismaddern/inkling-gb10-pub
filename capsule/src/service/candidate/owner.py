@@ -26,6 +26,7 @@ from bench import four_witness as native,paired_window as win,effort
 from bench import ranked_proof as proof,ranked_relay as relay,snapshot_receipt as warm
 from bench.pair_trial import save,load
 from bench.correction_pilot import mounts
+from bench import binding
 from research.prompt_snapshot import install as snap
 if COLD:
     from bench import four_trial as core
@@ -42,6 +43,7 @@ def dry(recipe,source):
         core.operator.verify(source)
         a=SimpleNamespace(profile='sector16',source=source,cold_export=core.COLD)
         script=ranked_far.inject(snap.inject(effort.render(core.render(a,raw,native))))
+    script=binding.inject(script)
     need(hashlib.sha256(script.encode()).hexdigest()==ID['script'])
     subprocess.run(['bash','-n','-s'],input=script.encode(),check=True,timeout=8)
     return script
@@ -53,7 +55,8 @@ def secure(a,info):
     cache=Path(os.environ['CACHE_ROOT'])
     writes={'/root/.triton':cache/'triton','/tmp/torchinductor_root':cache/'inductor',
             '/root/.cache':cache/'root_cache'}
-    allow={ROOT,a.model,a.stack}|(set() if COLD else {a.source,a.head})
+    binding.bind(a.stack,binding.folder(ROOT),info)
+    allow={ROOT,a.model,a.stack,binding.folder(ROOT)}|(set() if COLD else {a.source,a.head})
     for mount in info['Mounts']:
         p=Path(mount['Source'])
         dst=mount['Destination']
@@ -81,6 +84,7 @@ def execute(a,name,probe,ref):
     current,info=wise.inspect('reference' if COLD else 'fixed')
     need(current==name)
     secure(a,info)
+    binding.active((a.out/'service.startup.log').read_text(),binding.MODEL)
     collect('before')
     deadline=time.monotonic()+a.seconds
     def permit():
@@ -148,6 +152,7 @@ def attest(a):
     need(load(folder/'effort.json')=={effort.KEY:effort.VALUE})
     log=(folder/'server.log').read_text()
     start=(folder/'service.startup.log').read_text()
+    need(binding.active(start,binding.MODEL)==binding.active(log,binding.MODEL))
     pre,post=core.lines(folder,'before'),core.lines(folder,'after')
     need(log.count(native.MARK+native.SOURCE)==start.count(native.MARK+native.SOURCE)==1
          and win.witnesses(post)==win.witnesses(log.splitlines()))
@@ -245,7 +250,7 @@ def main():
     if a.check:
         need(paired.canonical(attest(a))==paired.canonical(load(a.out/'owner.json')))
         return
-    mounts(a,[p for p in (None if a.render_only else a.reference,a.source,a.head) if p])
+    mounts(a,[p for p in (None if a.render_only else a.reference,a.source,a.head,binding.folder(ROOT)) if p])
     need(COLD==bool(a.reference) and COLD==bool(a.reference_pin))
     script=dry(a.stack/'serve_1x.sh',a.source)
     if a.render_only:
@@ -265,6 +270,7 @@ def main():
         astra_loop.idle()
         need(quiet.sample()['free']>=70<<20)
         assets(a)
+        binding.check(binding.folder(ROOT))
         image=wise.call('docker','image','inspect',core.device.IMAGE,'--format','{{.Id}}',
                         capture_output=True,timeout=10).stdout.decode().strip()
         need(image==core.IMAGE)
@@ -281,6 +287,7 @@ def main():
             core.operator.verify(a.source)
             core.operator.library(a.head)
         wise.rt.verify(a.stack,stock=True)
+        binding.check(binding.folder(ROOT))
         info=attest(a)
         health.probe()
         astra_loop.idle()

@@ -10,7 +10,7 @@ from research.assurance.harden import Hardened as Compact
 _screen = None
 _warm = set()
 _captured = set()
-TILES = {4:16, 8:16, 16:16}
+TILES = {4:16, 8:16, 16:16, 32:16}
 
 
 def project(lp,x,head,bias,out):
@@ -32,7 +32,7 @@ def project(lp,x,head,bias,out):
     w = head.weight
     packed = patches.HEADS.get(w.data_ptr())
     if (packed is None or (packed.n,packed.k,packed.mt,ops.SET.wk)!=(V,H,2,16)
-            or not ops.eligible(x,packed) or not ops.weight_current(w,packed)):
+            or not all(ops.eligible(part,packed) for part in x.split(16)) or not ops.weight_current(w,packed)):
         raise ValueError('changed head ABI')
     capture = torch.cuda.is_current_stream_capturing()
     if _screen is None:
@@ -47,14 +47,17 @@ def project(lp,x,head,bias,out):
         if capture:
             raise ValueError('missing warmup')
         ref = torch.empty((n,V),device=x.device,dtype=torch.float)
-        ops.gemv(x,packed,ref)
-        result = _screen.run(x,torch.empty_like(ref),tile=tile)
-        keep = _screen.mask[:V//tile].bool().repeat_interleave(tile)
+        result = torch.empty_like(ref)
+        wanted = torch.empty_like(ref)
+        for part,target,sample,expected in zip(x.split(16),ref.split(16),result.split(16),wanted.split(16),strict=True):
+            ops.gemv(part,packed,target)
+            _screen.run(part,sample,tile=tile)
+            keep = _screen.mask[:V//tile].bool().repeat_interleave(tile)
+            expected.copy_(target.masked_fill(~keep[None,:], -torch.inf))
         if os.getenv("INKLING_HIGHSEED_HEAD") == "1":
             if _screen.lib.ink_highseed() != 1:
                 raise ValueError("missing high-seed kernel")
             print("Checked high-seed projection",*pair,flush=True)
-        wanted = ref.masked_fill(~keep[None,:], -torch.inf)
         if (not torch.equal(wanted.view(torch.int32),result.view(torch.int32)) or
                 not torch.equal(ref.argmax(1),result.argmax(1))):
             raise ValueError('warmup differs from full projection')
@@ -69,6 +72,12 @@ def project(lp,x,head,bias,out):
         _warm.add(pair)
         print(WARM,*pair,flush=True)
     if not capture:
+        if n==32:
+            if out is None:
+                out=torch.empty((n,V),device=x.device,dtype=torch.float)
+            for part,target in zip(x.split(16),out.split(16),strict=True):
+                ops.gemv(part,packed,target)
+            return out
         return None
     if pair in _captured:
         raise ValueError('unexpected recapture')
@@ -76,7 +85,9 @@ def project(lp,x,head,bias,out):
     print(CAPTURE,*pair,flush=True)
     if out is None:
         out = torch.empty((n,V),dtype=torch.float,device=x.device)
-    return _screen.run(x,out,tile=tile)
+    for part,target in zip(x.split(16),out.split(16),strict=True):
+        _screen.run(part,target,tile=tile)
+    return out
 
 
 def install():

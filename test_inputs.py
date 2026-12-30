@@ -13,7 +13,7 @@ import inputs
 
 class TestInputs(unittest.TestCase):
     def test_lock(self):
-        for full, count, size in [(False,55,2710110),(True,617,21108279963)]:
+        for full, count, size in [(False,56,2721245),(True,618,21108291098)]:
             picked = inputs.plan(full)
             self.assertEqual(len(picked), count)
             self.assertEqual(sum(v['bytes'] for _,_,v in picked),size)

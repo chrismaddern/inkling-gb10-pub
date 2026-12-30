@@ -28,3 +28,12 @@ The singleton controller uses six project-generated arrays of numerical coeffici
 fit on synthetic development trajectories. The reconstruction script converts
 `capsule/selector.json` to the exact in-memory NumPy archive. No trajectories,
 training prompts, target parameters or draft parameters are included.
+
+## Modified proposal model
+
+The service can load CleanCredit, an independently modified Diffbot
+DFlash2 draft obtained through the cfkydev stack. The changes update
+47 proposal matrices and their packed companion using synthetic training
+data. Keep the original attribution, license, notices and modification
+record with the separately supplied draft differences. The target
+checkpoint is unchanged. See [the draft instructions](DEPENDENCIES.md#restore-the-trained-draft).

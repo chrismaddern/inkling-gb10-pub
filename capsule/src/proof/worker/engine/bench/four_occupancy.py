@@ -1,11 +1,13 @@
 """Exact owner totals inside the existing strided DFlash reservation."""
 from contextvars import ContextVar
+from research.four_stack import runtime as stack
+from research.v4_span_dense import runtime as dense_m32
 from bench import compact_rows as dist
 from functools import lru_cache
 import os
 
 # Capture largest first. Duplicate M is intentional: slot counts and strides differ.
-SHAPES = ((8, 2), (7, 2), (6, 2), (5, 3), (4, 4), (2, 8), (3, 5), (1, 16), (2, 4), (1, 8), (1, 4))
+SHAPES = ((8, 4), (7, 4), (6, 2), (5, 3), (4, 4), (2, 8), (3, 5), (1, 16), (2, 4), (1, 8), (1, 4))
 FLAGS = (dist.ARM,)
 ENV = "INKLING_FOUR_OCCUPANCY"
 READY = "Occupancy installed"
@@ -18,7 +20,7 @@ _active = ContextVar("exact_physical_graph", default=None)
 def physical(bs, label):
     if (bs, label) not in SHAPES:
         raise ValueError("unexpected graph label")
-    return 16 if bs >= 3 else bs * label
+    return dist.budget(bs) if bs >= 3 else bs * label
 
 
 def key(bs, tokens):
@@ -64,7 +66,8 @@ def apply(forward, ids, positions, batch, **kwargs):
     off = dist.ACTIVE.set(batch.ragged_verify_layout)
     context = _active.set((batch.batch_size, width))
     try:
-        return forward(ids, positions, batch, **kwargs)
+        with dense_m32.guard((batch.batch_size, width), rows), stack.guard((batch.batch_size, width), rows):
+            return forward(ids, positions, batch, **kwargs)
     finally:
         _active.reset(context)
         dist.ACTIVE.reset(off)

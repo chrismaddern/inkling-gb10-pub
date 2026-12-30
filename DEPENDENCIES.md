@@ -1,35 +1,37 @@
-# Projected Far v3 dependency setup
+# Projected Far v4 dependency setup
 
 The source capsule reconstructs an offline verifier and a separate, bounded service adapter. It includes neither model weights nor a compiled output head. CPU verification checks source identity. It does not establish binary reproducibility, device compatibility, output parity or permission to redistribute.
 
 ## Reconstruct to a separate directory
 
-Use POSIX CPython 3.11+, Bash and GNU `sha256sum`. Obtain the hashes below through a trusted channel independent of the files being checked. Set `RELEASE` to the source checkout containing `prepare.py`, `head_inputs.py` and `capsule/`. Set `WORK` to an empty, owner-only (0700) directory **outside any Git tree**. Use absolute physical paths, unmodified bytes, ordinary files without links, and no concurrent writers. Keep documentation and notices outside the 116-file capsule.
+Use POSIX CPython 3.11+, Bash and GNU `sha256sum`. Obtain the hashes below through a trusted channel independent of the files being checked. Set `RELEASE` to the source checkout containing `prepare.py`, `head_inputs.py` and `capsule/`. Set `WORK` to an empty, owner-only (0700) directory **outside any Git tree**. Use absolute physical paths, unmodified bytes, ordinary files without links, and no concurrent writers. Keep documentation and notices outside the 131-file capsule.
 
 ```sh
 set -eu
 umask 077
 cd "$RELEASE"
-OUT="$WORK/out"
+OUT="$WORK/bundle"
 EXT="$WORK/external"
 INPUTS="$WORK/compiler"
 mkdir "$EXT"
 sha256sum -c - <<'HASHES'
-de17816389c2196057de5a2cd6d17ea26a7c92472b128b4153b16626ad490ffa  prepare.py
-0cc6e15743707f12b9032564747f05fcf34ac731c93257e16730869aa0224e9c  inputs.py
-e7baba43465fe376e323b797a15c4e5bb97edbcbcbde89defeae182fab3ad455  head_inputs.py
-2dd9e385fd919f7d33a0d2731a86826e7be2e70c9158935d055a38102d4c3c15  capsule/rebuild.py
+e3486d9ebdc0b8f6fec9434184bb843b4b0008591413cb0f0305b35322118536  prepare.py
+b8d46ef863bad96065b8fae5eaa316c208b21a7d0a70cee1ada8c8997b276f67  inputs.py
+5da6fbae5528f409577508099b6db662fb1306ac7f010447dcd985bc3ea537bf  head_inputs.py
+7ecbb19006f0067efc77eaa4f9711752b1ab9be5c195e0e4149e619cca03ea9f  capsule/rebuild.py
 ff8f3223252a7f21a06ee1bd6518f6be555634ce666e89841258e2655bc05eb3  compile_v2.py
 9910d4dcc4de36c0f5224afe6b11638408f21adfcfe2240649304b14cc3df333  verify_draft.py
+f37ff563ac22ec0d61e4d89ae95e5f73027139efe6f0a7724b9a8d7260dd715f  assemble.py
+c7850f7225f859de583b402b96c398a3086494cd00ceaf1d7d081fa1d409b199  restore_clean.py
 HASHES
 python3 -IBS prepare.py "$OUT"
-PROOF=5800b73258b1e72562c9a30887ca4610d37921f6f095e7a7db51ecd059bad8de
-SEAL=356f9c373e5918007e0797ae037f2f4ea250bf3d246869127d8f767feaa6348f
+PROOF=429c4b10520d4b7d95a378c08bdb915bee245b0cbda2be84ba057780ed6eb532
+SEAL=5a69383c514ba62568d042e1dfa3dd7bf4c4abc11891752bb6a43b381c1272b1
 python3 -IBS "$OUT/service/run.py" inspect --seal "$SEAL"
 python3 -IBS "$OUT/proof/verify.py" --seal "$PROOF" --review
 ```
 
-The preparation helper copies the capsule outside the checkout. Its reconstruction driver checks the 115 files alongside `rebuild.py` against aggregate SHA-256 `4baa18e5d7414b2b9f039af33340046280e56a960ff3827b17615ad693273b2f` and reconstructs 212 files. Reject partial output or any mismatch. Keep files 0600 and directories 0700. Preserve LF endings.
+The preparation helper copies the capsule outside the checkout. Its reconstruction driver checks the 130 files alongside `rebuild.py` against aggregate SHA-256 `55cb56239cb781c6d03318843b3af3c10b887250f1e4b45c5d54235e3af5787e` and reconstructs 242 files. Reject partial output or any mismatch. Keep files 0600 and directories 0700. Preserve LF endings.
 
 ## Supply external files
 
@@ -42,19 +44,19 @@ INPUTS="$WORK/compiler"
 mkdir -m 700 "$EXT"
 ```
 
-Run `python3 -IBS inputs.py "$EXT" --fetch` to download the 55 source files (2.7 MB) anonymously. Add `--all` only when ready for the full set, roughly 21.1 GB plus working space. For a previously obtained ordinary file tree use `--copy "$SOURCE"` instead of `--fetch`. Omit both options to check the selected files already in place. The tool verifies each file before installing it and leaves existing files untouched. It resumes at completed files. A partial download restarts at the beginning of that file. This installer uses direct HTTPS without environment proxy settings. The copy option accepts an absolute, separate source tree of regular single-link files. A modified local file stops the operation. No API token or credentials are needed for public inputs. If a publisher restricts access, obtain the approved files directly under their terms.
+Run `python3 -IBS inputs.py "$EXT" --fetch` to download the 56 source files (2.7 MB) anonymously. Add `--all` only when ready for the full set, roughly 21.1 GB plus working space. For a previously obtained ordinary file tree use `--copy "$SOURCE"` instead of `--fetch`. Omit both options to check the selected files already in place. The tool verifies each file before installing it and leaves existing files untouched. It resumes at completed files. A partial download restarts at the beginning of that file. This installer uses direct HTTPS without environment proxy settings. The copy option accepts an absolute, separate source tree of regular single-link files. A modified local file stops the operation. No API token or credentials are needed for public inputs. If a publisher restricts access, obtain the approved files directly under their terms.
 
-Use the reconstructed `proof/build.json` as the dependency lock. Its `external` object lists all 617 paths relative to `EXT`, exact lengths, content identities and pinned URLs. Obtain files separately from the publishers under their terms. Use the `raw` URL where present, otherwise `url`. Keep only the listed bytes at each destination, without HTML pages, pointer files, local download metadata or link-based snapshot trees. A `git` value hashes the Git blob including its header. A `sha256` value hashes file contents.
+Use the reconstructed `proof/build.json` as the dependency lock. Its `external` object lists all 618 paths relative to `EXT`, exact lengths, content identities and pinned URLs. Obtain files separately from the publishers under their terms. Use the `raw` URL where present, otherwise `url`. Keep only the listed bytes at each destination, without HTML pages, pointer files, local download metadata or link-based snapshot trees. A `git` value hashes the Git blob including its header. A `sha256` value hashes file contents.
 
 | Destination under `EXT` | Pinned source | Selection |
 |---|---|---|
-| `sglang/` | [SGLang](https://github.com/sgl-project/sglang/tree/9724424972f0271cefe6fa3ad7b3df9c6314140d/python/sglang) | 46 pristine modules relative to `python/sglang/`, also identified by `image_path` |
+| `sglang/` | [SGLang](https://github.com/sgl-project/sglang/tree/9724424972f0271cefe6fa3ad7b3df9c6314140d/python/sglang) | 47 pristine modules relative to `python/sglang/`, also identified by `image_path` |
 | `independent_small.py` | [FlashInfer](https://github.com/flashinfer-ai/flashinfer/blob/3c1a0647e2320b35cb9793e0f16b747cad4218c1/flashinfer/gemm/kernels/sm12x_cute/independent_small.py) | SHA-256 `12c0834a320e3d6f9f00df28da3cb7f83c891011d9378364365fcf76183981aa` |
 | `affq4_sm121.cuh` | [AffQ4](https://huggingface.co/cfkydev/Inkling-2-Mini-DGX-Spark/blob/230f2d39c9c81ea7e795517843b8e44dc47f70ed/patches/affq4_sm121.cuh) | A separate revision, SHA-256 `5ecd20d7ef0758117e25b9e68f7873a4952bef0b33dc26c58c2bb844ca87004b` |
 | `stack/` | [DGX Spark stack](https://huggingface.co/cfkydev/Inkling-2-Mini-DGX-Spark/tree/88cb5ab174a088b7869509d0d1c8bb40b5ec35f1) | 558 files, including six Pico inputs and [serve_1x.sh](https://huggingface.co/cfkydev/Inkling-2-Mini-DGX-Spark/blob/88cb5ab174a088b7869509d0d1c8bb40b5ec35f1/serve_1x.sh) with SHA-256 `a08f976917249ebd4fdefd4be79af62f2cdeffe271226d4a7eba9d3ced336d10` |
 | `model/` | [Thinking Machines Inkling-2-Mini](https://huggingface.co/thinkingmachines/Inkling-2-Mini/tree/b85c3cfa615fc413cc9af3379f491b963f3b586a) | 11 files including tokenizer and template. Exclude the README. The weight file SHA-256 is `65e60f51aa1284d4fb022584908c315270334d991828bb774af60584523539d1` |
 
-Start with the 55 entries where `source` is true. They include seven files within the stack. The first command lists those destinations and URLs without contacting the network. Populate them before continuing.
+Start with the 56 entries where `source` is true. They include seven files within the stack. The first command lists those destinations and URLs without contacting the network. Populate them before continuing.
 
 ```sh
 python3 -IBS - "$OUT/proof/build.json" <<'PY'
@@ -70,7 +72,7 @@ python3 -IBS "$OUT/proof/verify.py" --seal "$PROOF" --sources-only "$EXT"
 python3 -IBS capsule/rebuild.py --compare "$OUT" "$EXT"
 ```
 
-Expect 23 ordered edits to 19 final modules with aggregate SHA-256 `53d2773d9b7ea57a2d51f753fe06921a36d005cb9923671c03f3a8ce15e10c39`. The comparison also checks the 9,848-byte command and three generated kernel sources without executing them.
+Expect 25 ordered edits to 20 final modules with aggregate SHA-256 `f613534fb156b4feb48fb789406af5b732c84fc04f5a4aa46e2f230f33c185ab`. The comparison also checks the 10,033-byte command and three generated kernel sources without executing them.
 
 ## Prepare the Highseed compiler inputs
 
@@ -124,6 +126,40 @@ The SM121 stack applies seven edits to the draft model implementation when the c
 | Original SGLang model | `5e480f3db1809ea0fa2dada1a00e2124234fdf58bc898dc44aed41991279678d` |
 | Stack startup script | `39c670457c7bfd508c4cd6b4aeabc922d4749e1324115db126aaf4ec15f62cc7` |
 | Deployed model source | `4f852bebcf73aa3949b4688e4850140f2da6326b7925a6cdeea5672f2e63a8ed` |
+
+## Restore the trained draft
+
+The two differences contain modified draft parameters. Use the separate
+269,199,360-byte `projected-far-v4-cleancredit.tar` from the matching
+[release](https://github.com/chrismaddern/inkling-gb10-pub/releases)
+with its license, card, attribution and notices. Set `ARCHIVE` to the
+absolute path of this file. Stop if the archive is unavailable or the
+digest differs. The initial
+`prepare.py` run reconstructs the service and offline proof. The following
+step makes a fresh copy alongside the restored proposal weights. It
+leaves the stock stack and the original reconstruction intact.
+
+```sh
+printf '%s  %s\n' '8d5c3386331088ca6d75f4aed3feb43d126702f9fab0ab7e1b6a2b83f61d1343' "$ARCHIVE" | sha256sum -c -
+BUNDLE="$WORK/cleancredit"
+mkdir -m 700 "$BUNDLE"
+tar -xf "$ARCHIVE" -C "$BUNDLE"
+printf '%s  %s\n' '812442e0dfb3d280d0bb13fe149731e70c34c0970f6e2d6ebd3577f604c45773' "$BUNDLE/SHA256SUMS" | sha256sum -c -
+(cd "$BUNDLE" && sha256sum -c SHA256SUMS)
+python3 -IBS "$RELEASE/assemble.py" "$WORK/assembled" \
+    "$EXT/stack/config.json" "$EXT/stack/model.safetensors" \
+    "$EXT/stack/drafter-mix/Inkling-2-Mini-DFlash2-mix.safetensors" \
+    "$BUNDLE/model.delta" "$BUNDLE/mix.delta"
+cmp "$OUT/service/SHA256SUMS" "$WORK/assembled/service/SHA256SUMS"
+cmp "$OUT/proof/SHA256SUMS" "$WORK/assembled/proof/SHA256SUMS"
+OUT="$WORK/assembled"
+python3 -IBS "$OUT/service/run.py" inspect --seal "$SEAL"
+python3 -IBS "$OUT/proof/verify.py" --seal "$PROOF" --assets "$EXT"
+```
+
+Keep `OUT` set to the assembled directory for the rehearsal, candidate
+and independent replay. The trained draft remains a sibling of `service/`.
+The stock target and non-speculative control use the original assets.
 
 ## Attribution and review
 

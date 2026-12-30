@@ -50,7 +50,7 @@ def target_only(experts, x, weights, ids, combine):
         _active.reset(token)
 
 
-@lru_cache(maxsize=4)
+@lru_cache(maxsize=6)
 def _launch(k, device, tile_rows):
     import torch
     if torch.cuda.is_current_stream_capturing():
@@ -79,7 +79,7 @@ def matmul(stock, **kw):
         raise ValueError('no 12-row graph in this sealed profile')
     rows = tokens * 8
     sizes = projection_sizes(k, rows)
-    if (tokens not in (4,8,16) or a.shape != (rows, k // 2) or b.shape != (EXPERTS, N, k // 2)
+    if (tokens not in (4,8,16,32) or a.shape != (rows, k // 2) or b.shape != (EXPERTS, N, k // 2)
             or ptr.shape != (EXPERTS + 1,) or ptr.dtype != torch.int32 or not a.is_cuda
             or a.dtype != torch.uint8 or b.dtype != torch.uint8
             or sa.element_size() != 1 or sb.element_size() != 1
@@ -89,7 +89,7 @@ def matmul(stock, **kw):
     if any(x.data_ptr() % alignment for x, alignment in ((a, 32), (b, 32), (sa, 16), (sb, 16), (ptr, 4))):
         raise ValueError('unaligned packed view')
 
-    launch, alpha = _launch(k, a.device, 16 if tokens==16 else 8)
+    launch, alpha = _launch(k, a.device, max(8,tokens))
     out = torch.empty((rows, N), device=a.device, dtype=torch.bfloat16)
     # .view (not .reshape or .contiguous) cannot duplicate any weight slab.
     packed = scales.codec.fetch(torch,sb,k)
@@ -135,6 +135,7 @@ def instrument(text):
                 '            from bench import solo_rows, four_occupancy\n'
                 '            x = solo_rows.mask(torch,x,four_occupancy.shape(x.shape[0]))\n'
                 '        weights, ids = self.gate(x)\n')
+    text = occ.dense_m32.instrument(text)
     compile(text, '<narrow-experts>', 'exec')
     return text
 

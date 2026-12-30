@@ -17,7 +17,15 @@ def emit(req,path):
     from hashlib import sha256
     import json
     import os
-    row=dict(prompt_sha=sha256(array('I',req.origin_input_ids).tobytes()).hexdigest(),
+    def input_digest(ids):
+        try:
+            payload = array('I',ids).tobytes()
+        except OverflowError:
+            if min(ids)<0 or max(ids)>1_000_000+(1<<62)-1:
+                raise
+            payload = b'inkling-mm-u64-v1' + array('Q',ids).tobytes()
+        return sha256(payload).hexdigest()
+    row=dict(prompt_sha=input_digest(req.origin_input_ids),
         prompt=len(req.origin_input_ids),ids=list(req.output_ids_through_stop),
         finish=req.finished_reason.to_json(),cached_tokens=int(req.cached_tokens),
         cap=req.sampling_params.max_new_tokens,ignore_eos=req.sampling_params.ignore_eos,

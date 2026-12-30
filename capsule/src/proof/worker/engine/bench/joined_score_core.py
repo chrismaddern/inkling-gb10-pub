@@ -25,7 +25,7 @@ TARGET='b85c3cfa615fc413cc9af3379f491b963f3b586a'
 
 
 COLD='9a61b4b711415cd956f8769ea3c94c17db6924f1433d27093fd7ad8cdadb61b3'
-if jg.SELECTED!='b6dd6024e20fd756b251759b810d8730b4d9044061c5d1867f77df7cfdf292db' or fo.CONTEXT!=1048576:
+if jg.SELECTED!='867508b5e0ae4d17abb7d67158f918d6d5f8d5bdd392b2cec5c8ad8337498681' or fo.CONTEXT!=1048576:
     raise ValueError('expected 1M hinted Joined')
 PROFILES['sector16']=('fixed16',8)
 

@@ -12,7 +12,7 @@ from research.four_joined_gate import runtime as jg, graphs
 BASE='2451032dfb91c4291020d234daa25aa34ec149c4c641f6d001f312e54df6b5a6'
 BURST='85ac8190a37594c04f60d4d26723a5cddac5cd820540d7e7892ecdbcc518ce8c'
 COLD='9a61b4b711415cd956f8769ea3c94c17db6924f1433d27093fd7ad8cdadb61b3'
-if jg.SELECTED!='b6dd6024e20fd756b251759b810d8730b4d9044061c5d1867f77df7cfdf292db' or fo.CONTEXT!=1048576:
+if jg.SELECTED!='867508b5e0ae4d17abb7d67158f918d6d5f8d5bdd392b2cec5c8ad8337498681' or fo.CONTEXT!=1048576:
     raise ValueError('expected 1M hinted Joined')
 PROFILES['sector16']=('fixed16',8)
 
@@ -55,7 +55,8 @@ def service(a,script,ref):
     arm='reference' if cold else 'fixed'
     name='inkling-gb10-lab-'+arm
     opts=dict(disable_sam=True,moe_tile=None,row_attention=False,compact_attention=not cold)
-    env=os.environ|dict(NARROW_SOURCE=str(a.source),HEAD_SOURCE=str(a.head),MODEL_DIR=str(a.model),STACK_ROOT=str(a.stack),DRAFT_MODEL_DIR=str(a.stack),
+    from bench import binding
+    env=os.environ|dict(TRAINED_DIR=str(binding.folder(paired.ROOT)),NARROW_SOURCE=str(a.source),HEAD_SOURCE=str(a.head),MODEL_DIR=str(a.model),STACK_ROOT=str(a.stack),DRAFT_MODEL_DIR=str(a.stack),
             INKLING_BENCH_ROOT=str(paired.ROOT),CONTEXT_LENGTH=str(fo.CONTEXT),
             MAX_RUNNING_REQUESTS=str(slots),CUDA_GRAPH_MAX_BS=str(slots),CUDA_GRAPH_MAX_BS_PREFILL='128',
             CHUNKED_PREFILL_SIZE='12288',MAX_PREFILL_TOKENS='12288',MEM_FRACTION_STATIC='0.82',
@@ -144,7 +145,7 @@ def reservation(pools,startup,mem):
 def certify(folder,pools,log,memory):
     start=(folder/'service.startup.log').read_text()
     a=load(folder/'joined.reserve.json')
-    if (log.count(jg.MARK)!=len(graphs.SHAPES)+3
+    if (log.count(jg.MARK)!=len(graphs.SHAPES)+4
             or memory['kib']['MemAvailable']<12<<20
             or a!=reservation(pools,start,a['system'])
             or a['initial']['granularity']!=pools['global_kv']['granularity']

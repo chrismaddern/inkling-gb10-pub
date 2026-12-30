@@ -17,11 +17,11 @@ FLAG='INKLING_JOINED_GATE'
 MARK='JoinedGate checked '
 ORIGINAL='12c0834a320e3d6f9f00df28da3cb7f83c891011d9378364365fcf76183981aa'
 PLAIN='f8eefb8083538c35bd1f9afa599431953c1c2cfab879873f2d001c7a40c104d7'
-HINT='b6dd6024e20fd756b251759b810d8730b4d9044061c5d1867f77df7cfdf292db'
+HINT='867508b5e0ae4d17abb7d67158f918d6d5f8d5bdd392b2cec5c8ad8337498681'
 SELECTED=HINT
 PTX='cp.async.ca.shared.global [$0], [$1], 8, $2;'
 PATH=Path('/tmp/inkling-joined-gate.py')
-WIDTHS=(4,8,16)
+WIDTHS=(4,8,16,32)
 BYTES=128*2304*1152
 MASK=128*72
 OWNERS=20
@@ -40,6 +40,8 @@ def generate(raw):
         raise ValueError('unexpected paired source')
     if SELECTED==HINT:
         code=code.replace(PTX,weight_hint.hint(PTX))
+    from bench.span_pieces import grouped
+    code=grouped(code)
     if sha256(code.encode()).hexdigest()!=SELECTED:
         raise ValueError('unexpected generated source')
     compile(code,str(PATH),'exec')
@@ -74,11 +76,11 @@ def module():
     return result
 
 
-@lru_cache(maxsize=2)
+@lru_cache(maxsize=3)
 def compiler(tile):
     import torch
     from bench import astra_fold
-    if (tile not in (8,16) or torch.cuda.is_current_stream_capturing() or
+    if (tile not in (8,16,32) or torch.cuda.is_current_stream_capturing() or
             torch.cuda.device_count()!=1 or torch.cuda.get_device_capability()!=(12,1)):
         raise ValueError('require eager GB10 warmup')
     op=astra_fold.build(module(),2304,tile)
@@ -179,7 +181,7 @@ def gate(t,tokens,a,sa,b,packed,ptr,alpha,out,launch):
             or alpha.dtype!=t.float32 or out.dtype!=t.bfloat16 or out.shape!=(tokens*8,2304)):
         raise ValueError('wrong gate geometry')
     key=occ.shape(tokens)
-    op=compiler(16 if tokens==16 else 8)
+    op=compiler(max(8,tokens))
     paired=lookup(t,b,packed,capture)
     live=t.empty((MASK,),device=b.device,dtype=t.int32)
     inputs=(a,paired,sa,packed)

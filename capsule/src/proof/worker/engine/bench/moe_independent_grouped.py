@@ -110,7 +110,7 @@ def prepare(module, n: int, k: int, tile_rows=TILE_ROWS):
     import cutlass
     import cutlass.cute as cute
 
-    if n != N or k not in KS or tile_rows not in (8,16):
+    if n != N or k not in KS or tile_rows not in (8,16,32):
         raise ValueError('unsupported projection geometry')
     op = module.GroupedIndependentSmall(n, k, tile_rows, CANDIDATE_TILE_K)
     fake = cute.runtime.make_fake_compact_tensor

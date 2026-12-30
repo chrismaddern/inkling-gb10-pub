@@ -97,6 +97,8 @@ def admission(log, policy, slots):
         raise ValueError("missing graph receipts")
     down=panel.sector_down.check(log)
     joined=panel.jg.graphs.proof(log,down,panel.jg.SELECTED)
+    occ.dense_m32.audit(log)
+    occ.stack.audit(log)
     return dict(pools,sector=down,joined=joined)
 
 

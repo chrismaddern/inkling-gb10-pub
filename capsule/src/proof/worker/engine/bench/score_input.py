@@ -39,9 +39,10 @@ def full(t,hidden,screened,rows,head,packed,ops,softcap,width,vocab,cap):
          and (packed.k,packed.mt,ops.SET.wk)==(width,2,16)
          and head.shape==(packed.n,width) and 0<vocab<=packed.n and cap==30)
     x=hidden[:,-width:].contiguous()
-    need(ops.eligible(x,packed) and ops.weight_current(head,packed))
+    need(all(ops.eligible(v,packed) for v in x.split(16)) and ops.weight_current(head,packed))
     logits=t.empty((rows,packed.n),device=x.device,dtype=t.float32)
-    ops.gemv(x,packed,logits)
+    for part,target in zip(x.split(16),logits.split(16),strict=True):
+        ops.gemv(part,packed,target)
     softcap(logits,cap)
     logits[:,vocab:]=float('-inf')
     # Mismatch invalidates the run. Never resample, remap or change any ID.

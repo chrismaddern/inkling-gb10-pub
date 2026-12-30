@@ -9,17 +9,17 @@ import sys
 
 
 # Authenticate this program separately before execution. All source inputs bind to INPUTS.
-INPUTS = '4baa18e5d7414b2b9f039af33340046280e56a960ff3827b17615ad693273b2f'
-VERSION = 'source-capsule-v3'
+INPUTS = '55cb56239cb781c6d03318843b3af3c10b887250f1e4b45c5d54235e3af5787e'
+VERSION = 'source-capsule-v4'
 ROOTS = {
-    'proof/worker/engine':'29dd314f00fdbee46a92f7898b67f216a70710101ac2fe0f2dca651eb1b9a1dc',
-    'service/candidate':'0698723f306f59c03c4bf31bd92bba69fc04b393fcac8d91920558e7a549fe05',
-    'service/cold':'3eb4ef3324226970072b2ba9dd7b078885abb3583dda4c102172b1e8cf97523a',
-    'proof':'5800b73258b1e72562c9a30887ca4610d37921f6f095e7a7db51ecd059bad8de',
-    'service':'356f9c373e5918007e0797ae037f2f4ea250bf3d246869127d8f767feaa6348f',
+    'proof/worker/engine':'e4e53b28c8950ea93f26a0de25796b4390178d448ced372aeb81a3fbaa3e6019',
+    'service/candidate':'e81a72ffaa1b1b118276403276f669b776f39e5b1c37c24c803e355da9602258',
+    'service/cold':'14ed16f8a19554e415672e74dfe56c3693da901af648787f2a16acaeef7dd8be',
+    'proof':'429c4b10520d4b7d95a378c08bdb915bee245b0cbda2be84ba057780ed6eb532',
+    'service':'5a69383c514ba62568d042e1dfa3dd7bf4c4abc11891752bb6a43b381c1272b1',
 }
 DRIVERS = {
-    'proof/verify.py':'6c8af582016772b4b2bdad2bfb3bf96e85c66b99129250a7e28883e82d30ef75',
+    'proof/verify.py':'9e011c295c4b24c67f1dfe54a68b31c89bf1b2547658c8aaa37edf0e3db6e172',
     'service/run.py':'0f7cd9fb4bd4b94b59020e07bbd62194212e751fd36805d9aab296bd09def441',
 }
 
@@ -224,10 +224,10 @@ def compare(root,ext):
     require(c.pin(pins)==c.INPUTS and len(pins)==small['runtime_files'])
     script,kernels = c.command(mounted,ext/'stack/serve_1x.sh',ext/'independent_small.py')
     writes,final = c.patches({k:c.read(ext/'sglang'/k,h) for k,h in pins.items()})
-    require(sha(script)==small['command'] and len(script)==9848)
+    require(sha(script)==small['command'] and len(script)==10033)
     require({k:sha(v) for k,v in kernels.items()}==small['kernel_sources'])
-    require(c.pin(writes)==small['patches'] and len(writes)==23 and
-            sha(listing(final))==small['aggregate_final'] and len(final)==19)
+    require(c.pin(writes)==small['patches'] and len(writes)==25 and
+            sha(listing(final))==small['aggregate_final'] and len(final)==20)
     require(not any(k.split('.')[0] in c.NO_GPU for k in sys.modules))
     require(read_tree(root)==disk)
     return dict(shared_worker_modules=len(original)-5,expanded_modules=5,

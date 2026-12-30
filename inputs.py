@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, ProxyHandler, build_opener
 
 LOCK = Path(__file__).resolve().parent/'capsule/src/proof/build.json'
-DIGEST = 'befa75068579997df2ae664bc8351e2fd7dc2e3ea5429a87202953e79cb53a02'
+DIGEST = 'f3727391ae2e94553c659a06ab4005d5ea872fa271a6882f34ad465b5584c70e'
 
 
 def require(value):
@@ -47,7 +47,7 @@ def plan(full):
         url = record.get('raw') or record['url']
         allowed(url)
         picked.append((key, url, record))
-    require(len(picked)==(617 if full else 55))
+    require(len(picked)==(618 if full else 56))
     return picked
 
 

@@ -88,8 +88,8 @@ D U scale(const U* sw,int bias,int j,int row){
 }
 
 template<int M,bool Skip>
-D void compute(Args a,int e,int first,int n,Tile* wt,uint4 (*bank)[288]){
-    int slab=(first+127*e)/128;
+D void compute(Args a,int e,int first,int n,Tile* wt,uint4 (*bank)[288],int origin=0){
+    int slab=(first-origin+127*e)/128;
     int bx=blockIdx.x,t=threadIdx.x,w=t>>5,l=t&31,g=l/4,p=l&3;
     const uint4* base=reinterpret_cast<const uint4*>(a.v)+(e*18+bx)*1152*4;
     const U* bits=a.mask+144*e;
@@ -128,7 +128,7 @@ D void compute(Args a,int e,int first,int n,Tile* wt,uint4 (*bank)[288]){
             for(int m=0;m<M;m++){
                 int r=m*8+g<n?m*8+g:0;
                 auto b=a.a+(first+r)*144+j*8+p;
-                U s=a.sx[(slab*18+j)*128+4*r];
+                U s=a.sx[(slab*18+j)*128+4*(origin+r)];
                 dot(acc[m][0],x.x,x.y,y.x,y.y,b[0],b[4],s0,s);
                 dot(acc[m][1],x.z,x.w,y.z,y.w,b[0],b[4],s1,s);
             }
@@ -168,8 +168,19 @@ __global__ void project(Args a){
     else compute<2,Skip>(a,e,first,n,wt,bank);
 }
 
+__global__ void span32(Args a) {
+    int e=blockIdx.y, first=a.ptr[e], n=a.ptr[e+1]-first;
+    int origin=16*blockIdx.z;
+    if(n<=origin || n>32) return;
+    n=min(n-origin,16);
+    __shared__ Tile wt[2];
+    __shared__ uint4 bank[2][288];
+    if(n<=8)compute<1,true>(a,e,first+origin,n,wt,bank,origin);
+    else compute<2,true>(a,e,first+origin,n,wt,bank,origin);
+}
+
 extern "C" int sector(int mode,int *stats,Args a,cudaStream_t stream){
-    const void *op=mode?(const void*)project<true>:(const void*)project<false>;
+    const void *op=mode==2?(const void*)span32:mode?(const void*)project<true>:(const void*)project<false>;
     if(stats){
         cudaFuncAttributes x{};
         auto err=cudaFuncGetAttributes(&x,op);
@@ -177,7 +188,7 @@ extern "C" int sector(int mode,int *stats,Args a,cudaStream_t stream){
         stats[0]=x.numRegs; stats[1]=x.localSizeBytes; stats[2]=x.sharedSizeBytes;
         return cudaOccupancyMaxActiveBlocksPerMultiprocessor(stats+3,op,128,0);
     }
-    if(mode==1) active<<<128,144,0,stream>>>(a);
+    if(mode==1 || mode==2) active<<<128,144,0,stream>>>(a);
     void *args[]={&a};
-    return cudaLaunchKernel(op,dim3(18,128,1),dim3(128),args,0,stream);
+    return cudaLaunchKernel(op,dim3(18,128,mode==2?2:1),dim3(128),args,0,stream);
 }

@@ -79,6 +79,29 @@ def transform(src):
         "        heads_k,\n        pack,\n        qlen,",
     )
     s = offsets(s,once)
+    narrow = s
+    from bench import group_wide, group_rag
+    wide = group_wide.transform(s)
+    rag = group_rag.transform(s)
+    if group_wide.sha(wide) != group_wide.VARIANT or group_rag.sha(rag) != group_rag.VARIANT:
+        raise ValueError("different grouped kernels")
+    # Keep the fixed and irregular Triton entry points distinct. Inactive
+    # layouts route to the unchanged Braid implementation. Four-request
+    # local windows did not have consistent savings, so keep Braid there.
+    prefix = s + "\n_unshared = decode_partials\n\n"
+    if not (wide.startswith(prefix) and rag.startswith(prefix)):
+        raise ValueError("different grouped signatures")
+    tail = rag[len(prefix):]
+    if tail.count("_quartet") != 2 or tail.count("_unshared(") != 1:
+        raise ValueError("different grouped calls")
+    tail = tail.replace("_quartet", "_irregular_quartet").replace("_unshared(", "_fixed_or_single(")
+    tail = once(tail, "if (seqused_k.shape[0],tokens) not in ((3,16),(4,16)):",
+        "if (seqused_k.shape[0],tokens) not in ((3,16),(4,16)) or (seqused_k.shape[0] == 4 and window_size_left is not None):")
+    s = wide + "\n_fixed_or_single = decode_partials\n\n" + tail
+    if not s.startswith(narrow + "\n_unshared = decode_partials\n\n"):
+        raise ValueError("changed fallback")
+    fallback = once(narrow, '    triple = 3 <= batch <= 8 and tokens == 16 and qlen == 16//batch\n', '    budget = 32 if batch in (7,8) else 16\n    triple = 3 <= batch <= 8 and tokens == budget and qlen == budget//batch\n    if batch in (7,8) and qlen > 1 and not triple:\n        raise ValueError("unexpected seven/eight-owner attention geometry")\n')
+    s = fallback + s[len(narrow):]
     compile(s, iso.KERNEL, "exec")
     return s
 

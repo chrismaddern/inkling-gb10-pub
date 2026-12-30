@@ -142,7 +142,7 @@ def build(module, k, width):
     import cutlass
     import cutlass.cute as cute
 
-    if k not in (1152, 2304) or width not in (8, 16):
+    if k not in (1152, 2304) or width not in (8, 16, 32):
         raise ValueError("unsupported projection")
     op = module.GroupedIndependentSmall(2304, k, width, 512)
     fake = cute.runtime.make_fake_compact_tensor

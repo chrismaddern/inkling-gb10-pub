@@ -25,7 +25,13 @@ def require(ok, reason):
 
 
 def fingerprint(ids):
-    return sha256(array('I',ids).tobytes()).hexdigest()
+    try:
+        payload = array('I',ids).tobytes()
+    except OverflowError:
+        if min(ids)<0 or max(ids)>1_000_000+(1<<62)-1:
+            raise
+        payload = b'inkling-mm-u64-v1' + array('Q',ids).tobytes()
+    return sha256(payload).hexdigest()
 
 
 def upper(rows):
